@@ -521,7 +521,7 @@ export class Director {
     const cheer = Math.max(pulse(t, 5.5, 6.6, 0.15, 0.15) * 0.6, pulse(t, 29.1, 30.7, 0.15, 0.1) * (0.6 + 0.4 * Math.sin(osc * 14)));
     this.main.visible = peopleOn;
     const ms = this.placeWalker(this.main, mainPath, t, {
-      extra: { aim: aimMain, gun: (t > 2.4 && t < 4.5) || (t > 12.6 && t < 14.4) || (t > 24.7 && t < 29.05), cheer, haul: carryMain > 0 ? 0.6 : 0 },
+      extra: { aim: aimMain, gun: (t > 2.4 && t < 4.5) || (t > 12.6 && t < 14.4) || (t > 24.7 && t < 29.05), cheer, haul: carryMain > 0 ? 0.65 : (t < 0.87 ? 1 : 0) },
     });
     this.main.setCarry(carryMain);
     const helpersOn = peopleOn && t >= 11.96;
@@ -578,7 +578,7 @@ export class Director {
       this.ball.scale.setScalar(0.4 + 0.6 * k);
       this.ball.rotation.set(osc * 0.6, osc * 0.4, 0);
       this.shield.position.copy(this.ball.position);
-      this.shield.scale.setScalar(k * 2.15 * (1 + 0.03 * Math.sin(osc * 9)));
+      this.shield.scale.setScalar(k * 3.3 * (1 + 0.03 * Math.sin(osc * 9)));
       this.shield.material.opacity = 0.22 + 0.06 * Math.sin(osc * 7);
       glow.add(B2[0], 2.2, B2[1] + 1.2, 1.8, 0xffd890, 0.8);
       glow.add(B2[0], 1.7, B2[1], 6.5, 0xffffff, 0.2);

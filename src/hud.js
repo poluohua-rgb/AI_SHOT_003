@@ -61,8 +61,7 @@ export class Hud {
         </g>
         <circle cx="663" cy="622" r="33" fill="#d9ecff"/>
         <circle id="gbulb" cx="663" cy="622" r="29.5" fill="url(#bulb)"/>
-        <text id="gtext" x="661" y="631" text-anchor="middle">-94</text>
-        <text id="gunit" x="689" y="634">°F</text>
+        <text id="gtext" x="663" y="628" text-anchor="middle">-94<tspan font-size="13" dx="1">°F</tspan></text>
         <g id="gmark">
           <circle r="9" fill="#7fe9ff" filter="url(#gl)" opacity="0.9"/>
           <g stroke="#e9fbff" stroke-width="2" stroke-linecap="round">
@@ -103,8 +102,8 @@ export class Hud {
     this.b2 = $('#b2');
 
     let ticks = '';
-    for (let i = 0; i < 30; i++) {
-      const y = 262 + i * 11.1;
+    for (let i = 0; i < 24; i++) {
+      const y = 252 + i * 14.2;
       const w = i % 5 === 0 ? 13 : 9;
       ticks += `<rect x="681" y="${y.toFixed(1)}" width="${w}" height="2.6" rx="1.3" fill="#fff" opacity="0.85"/>`;
     }
@@ -212,7 +211,7 @@ export class Hud {
     this.gfill.setAttribute('height', (606 - y).toFixed(1));
     this.gfill.setAttribute('fill', gaugeColor);
     this.gauge.querySelector('#gbulb').setAttribute('fill', temp > -40 ? '#1c9cf5' : 'url(#bulb)');
-    this.gtext.textContent = fmt(temp);
+    this.gtext.innerHTML = `${fmt(temp)}<tspan font-size="13" dx="1">°F</tspan>`;
     this.gmark.setAttribute('transform', `translate(664 ${y.toFixed(1)})`);
     // watermark: 0 = bottom-left, 1 = top-right
     this.wm.style.opacity = wm.alpha * hudAlpha;

@@ -547,13 +547,16 @@ export function makeSurvivor({ color = PAL.parka, scale = 1, beard = false, legs
     aR = aR * (1 - aim) + -1.5 * aim;
     aL = aL * (1 - cheer) + -2.7 * cheer;
     aR = aR * (1 - cheer) + -2.7 * cheer;
+    const push = clamp((haul - 0.7) / 0.3);
+    aL = aL * (1 - push) - 1.05 * push;
+    aR = aR * (1 - push) - 1.05 * push;
     armL.rotation.x = aL;
     armR.rotation.x = aR;
     armL.rotation.z = -0.15 - aim * 0.5 + cheer * 0.35;
     armR.rotation.z = 0.15 - cheer * 0.35;
     rifle.visible = gun;
-    body.position.y = Math.abs(Math.cos(walk)) * 0.06 * amp + lie * 0.25;
-    body.rotation.x = haul * 0.3 - lie * (Math.PI / 2);
+    body.position.y = Math.abs(Math.cos(walk)) * 0.06 * amp + lie * 0.25 - haul * 0.12;
+    body.rotation.x = haul * 0.55 - lie * (Math.PI / 2);
     torso.rotation.z = s * 0.06;
   };
   root.pose();
