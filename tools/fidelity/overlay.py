@@ -76,6 +76,54 @@ def dense(mask, rh, rw, frac):
     return (A - B - Cc + D) >= frac * area
 
 
+def grawlix_mask(im):
+    """White speech bubble around its dark text. Snow is white too, so the
+    fill is only allowed in a band around the text line."""
+    R, G, B = im[:, :, 0], im[:, :, 1], im[:, :, 2]
+    white = (R > 234) & (G > 234) & (B > 226)
+    dark = (R < 130) & (G < 135) & (B < 150) & ((R + G + B) < 380)
+    ink = dark & dense(white, 10, 24, 0.2)
+    h, w = white.shape
+    # Drop ink in the top of the crop, where character outlines live.
+    ink[: max(0, int(h * 0.12))] = False
+    ys, xs = np.where(ink)
+    out = np.zeros_like(ink)
+    if len(xs) < 12:
+        return out
+    hist = np.bincount(ys, minlength=h)
+    mode = int(hist.argmax())
+    keep = np.abs(ys - mode) < 14
+    ys, xs = ys[keep], xs[keep]
+    if len(xs) < 8:
+        return out
+    y0 = max(0, int(ys.min()) - 22)
+    y1 = min(h - 1, int(ys.max()) + 34)
+    x0 = max(0, int(xs.min()) - 18)
+    x1 = min(w - 1, int(xs.max()) + 22)
+    region = white.copy()
+    region[:y0] = False
+    region[y1 + 1:] = False
+    region[:, :x0] = False
+    region[:, x1 + 1:] = False
+    seen = np.zeros_like(white, np.uint8)
+    from collections import deque
+    q = deque()
+    for y, x in zip(ys[::4], xs[::4]):
+        for dy, dx in ((0, 3), (0, -3), (3, 0), (-3, 0)):
+            ny, nx = int(y + dy), int(x + dx)
+            if 0 <= ny < h and 0 <= nx < w and region[ny, nx] and not seen[ny, nx]:
+                seen[ny, nx] = 1
+                q.append((ny, nx))
+    while q:
+        y, x = q.popleft()
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            ny, nx = y + dy, x + dx
+            if 0 <= ny < h and 0 <= nx < w and region[ny, nx] and not seen[ny, nx]:
+                seen[ny, nx] = 1
+                q.append((ny, nx))
+    return seen.astype(bool)
+
+
 def mask_of(name, im):
     R, G, B = im[:, :, 0], im[:, :, 1], im[:, :, 2]
     if name == 'blue':
@@ -89,10 +137,10 @@ def mask_of(name, im):
     if name == 'comic_red':
         return (R > 170) & (R > G + 70) & (R > B + 70)
     if name == 'grawlix':
-        white = (R > 236) & (G > 236) & (B > 230)
-        return dense(white, 18, 36, 0.72)
-    if name == 'upgrade_green':
-        return (G > 150) & (G > R + 25) & (G > B + 15) & (R < 170)
+        return grawlix_mask(im)
+    if name == 'upgrade_mark':
+        # The red exclamation on the bubble. The tower's green wire is not red.
+        return (R > 185) & (G < 90) & (B < 90)
     if name == 'qqq':
         return (R > 200) & (G < 90) & (B < 90)
     if name == 'whiteout':
@@ -100,7 +148,8 @@ def mask_of(name, im):
     if name == 'badge':
         return (R < 40) & (G < 40) & (B < 40)
     if name == 'playfree':
-        return (R > 180) & (G > 210) & (B > 220) & (B > R + 15)
+        # Letter cores. Pale sky is not this bright.
+        return (R > 244) & (G > 247) & (B > 247)
     raise KeyError(name)
 
 
@@ -114,11 +163,11 @@ SPECS = [
     ('watermark_low', 'still', 100, (0, 780, 220, 900), 'logo_yellow', 40),
     ('watermark_high', 'span', (495, 510), (500, 40, 720, 180), 'logo_yellow', 40),
     ('ahhh', 'span', (470, 500), (300, 0, 720, 320), 'comic_red', 800),
-    ('grawlix', 'span', (520, 545), (60, 240, 520, 640), 'grawlix', 150),
-    ('upgrade_bubble', 'span', (805, 828), (40, 220, 360, 500), 'upgrade_green', 40),
+    ('grawlix', 'span', (520, 545), (60, 400, 520, 640), 'grawlix', 200),
+    ('upgrade_bubble', 'span', (805, 828), (80, 230, 280, 420), 'upgrade_mark', 20),
     ('qqq', 'span', (237, 256), (200, 80, 520, 420), 'qqq', 30),
     ('whiteout', 'span', (988, 1010), (0, 0, 720, 900), 'whiteout', 5000),
-    ('playfree', 'still', 1060, (80, 480, 640, 620), 'playfree', 80),
+    ('playfree', 'still', 1060, (145, 498, 590, 548), 'playfree', 80),
     ('badges', 'span', (1038, 1052), (340, 780, 700, 880), 'badge', 200),
 ]
 

@@ -798,19 +798,10 @@ export class Director {
       this.trench.scale.set(1, 1, 0.08);
       this.trench.position.set(gx - dir[0] * 1.1, 0, gz - dir[1] * 1.1);
       this.trench.rotation.y = Math.atan2(dir[0], dir[1]);
-      const rim = [];
-      const samples = [];
-      for (let i = 0; i < 72; i++) {
-        const a = (i / 72) * Math.PI * 2;
-        const x = E[0] + pc[0] + Math.cos(a) * 12.9 * Math.max(g, 0.01) * 0.8;
-        const z = E[1] + pc[1] + Math.sin(a) * 8.9 * Math.max(g, 0.01) * 0.8;
-        samples.push(this.project(x, 0.04, z));
-      }
-      const midY = samples.reduce((s, p) => s + p[1], 0) / samples.length;
-      const maxY = samples.reduce((s, p) => Math.max(s, p[1]), 0);
-      const cut = midY + (maxY - midY) * 0.55;
-      for (const p of samples) if (p[1] > cut) rim.push(p);
-      rim.sort((a, b) => a[0] - b[0]);
+      // The disc's projected lip folds the wrong way on screen. The reference
+      // snow edge is this bowl, so the overlay draws that and fills below it.
+      const bowl = [[60, 561], [120, 590], [180, 630], [240, 648], [310, 656], [390, 658], [470, 650], [540, 628], [600, 590], [660, 561]];
+      const rim = bowl.map(([x, y]) => [360 + (x - 360) * g, 560 + (y - 560) * g]);
       this.hud.setCliff(t > 33.9 ? rim : []);
       if (t < 34.1) {
         for (let i = 0; i < 8; i++) {
@@ -962,7 +953,12 @@ export class Director {
       const [x, y] = P(b1.x, rearing ? 5.2 : 3.4, b1.z);
       if (t > 2.1 && t < 5.05) hud.hp(x, y, kf(t, [[2.1, 0.8], [2.9, 0.6], [3.7, 0.4], [5, 0.35]], linear), { opacity: pulse(t, 2.1, 5.05) });
       if (t > 12.88 && t < 14.22) hud.hp(x, y, kf(t, [[12.9, 0.62], [13.4, 0.4], [13.9, 0.12], [14.1, 0]], linear), { opacity: pulse(t, 12.88, 14.22) });
-      if (t >= 7.9 && t < 8.36) hud.put(x + 6, y - 22, '<div class="qqq">???</div>', { opacity: pulse(t, 7.9, 8.36, 0.03, 0.04), scale: lerp(0.85, 1, backOut(ramp(t, 7.9, 7.98))) });
+    }
+    if (t >= 7.9 && t < 8.32) {
+      const qx = kf(t, [[7.9, 348], [7.933, 360], [7.967, 382], [8.0, 383], [8.033, 384], [8.1, 387], [8.3, 384]], linear);
+      const qy = kf(t, [[7.9, 148], [7.933, 144], [7.967, 138], [8.0, 128], [8.033, 126], [8.1, 132], [8.3, 132]], linear);
+      const qs = kf(t, [[7.9, 0.45], [7.933, 0.6], [7.967, 0.95], [8.02, 1.08], [8.3, 1.08]], linear);
+      hud.put(qx, qy, '<div class="qqq">???</div>', { opacity: 1, scale: qs });
     }
     if (t >= 16.5 && t < 29.05 && t < 31) {
       const up = balled ? 4.1 : 3.9;
@@ -1010,11 +1006,11 @@ export class Director {
     arc(26.58, 27.5, [ms.x, 2.8, ms.z], [T[0], 5.2, T[1]], 18, 3.0);
 
     /* upgrade badge above the tower */
-    if (t > 26.43 && t < 27.5) {
+    if (t > 26.43 && t < 27.433) {
       const [x, y] = P(T[0], 6.0, T[1]);
       const fill = Math.round(ramp(t, 27.167, 27.433) * 100);
       const tail = fill > 85 ? '#4bff45' : '#fff';
-      hud.put(x, y - 28, `<div class="upg" style="background:linear-gradient(to top,#4bff45 ${fill}%,#fff ${fill}%)"><div class="logs">${LOG_SMALL}${LOG_SMALL}</div><i></i><s style="border-top-color:${tail}"></s></div>`, { ...pop(26.43, 27.5), z: 8 });
+      hud.put(x - 8, y + 13, `<div class="upg" style="background:linear-gradient(to top,#4bff45 ${fill}%,#fff ${fill}%)"><div class="logs">${LOG_SMALL}${LOG_SMALL}</div><i></i><s style="border-top-color:${tail}"></s></div>`, { opacity: 1, scale: lerp(0.4, 1, backOut(ramp(t, 26.43, 26.57))), z: 8 });
     }
     if (balled) {
       const [x, y] = P(B2[0], 1.7, B2[1]);
@@ -1025,16 +1021,16 @@ export class Director {
     if (t > 15.7667 && t < 16.5333) {
       const inn = backOut(ramp(t, 15.7667, 15.8667));
       const out = 1 - ramp(t, 16.4667, 16.5333);
-      hud.put(517, 178 + Math.sin(osc * 40) * 2, AHHH, { opacity: inn * out > 0.04 ? 1 : 0, scale: inn * out * 1.16, z: 5 });
+      hud.put(515, 174 + Math.sin(osc * 40) * 2, AHHH, { opacity: inn * out > 0.04 ? 1 : 0, scale: inn * out * 1.12, z: 5 });
     }
     if (t > 16.8 && t < 17.46) {
       const [x, y] = head(ms, 4.4);
       hud.put(x + 30, y - 20, '<div class="bang">!!</div>', { ...pop(16.8, 17.46), rot: 12 });
     }
-    if (t >= 17.5 && t < 18.0 && hs.length) {
+    if (t >= 17.5 && t < 18.02 && hs.length) {
       const u = clamp((t - 17.4667) / 0.533);
       const gtext = u < 0.34 ? '@#¥#·' : u < 0.67 ? '@#¥#——' : '@#¥#——&@#';
-      hud.put(248, 492, `<div class="say grawlix">${gtext}</div>`, { opacity: 1, scale: lerp(0.72, 1, backOut(ramp(t, 17.4667, 17.55))), z: 6 });
+      hud.put(248, 476, `<div class="say grawlix">${gtext}</div>`, { opacity: 1, scale: lerp(0.72, 1, backOut(ramp(t, 17.4667, 17.55))), z: 6 });
       const [x2, y2] = head(hs[0], 2.0);
       hud.put(x2 - 30, y2 + 4, '<div class="say sm">~~</div>', pop(17.6, 18.0));
       const [x3, y3] = head(hs[1], 2.0);
@@ -1109,7 +1105,8 @@ const DEVIL = `
 
 const AHHH = `
 <svg viewBox="0 0 300 200" width="295" height="198">
-  <path d="M4 52 L188 8 L158 46 L292 22 L214 70 L248 50 L120 92 L156 66 L28 104 L62 70 Z" fill="#dc0006" stroke="#141414" stroke-width="4" stroke-linejoin="round"/>
-  <path d="M132 108 L250 62 L214 102 L296 96 L176 192 L206 148 L150 158 Z" fill="#dc0006" stroke="#141414" stroke-width="4" stroke-linejoin="round"/>
-  <text x="8" y="158" transform="rotate(-16 90 140)" font-family="Lilita One, Impact, sans-serif" font-size="62" font-style="italic" font-weight="700" fill="#dc0006" stroke="#141414" stroke-width="6" paint-order="stroke fill" letter-spacing="1">AHHH!!</text>
+  <path d="M2 58 L145 14 L108 34 L292 2 L278 40 L150 44 L188 60 L4 66 Z" fill="#db0009" stroke="#141414" stroke-width="7" stroke-linejoin="round"/>
+  <text x="8" y="150" transform="rotate(-8 80 132)" font-family="Lilita One, Impact, sans-serif" font-size="64" font-style="italic" font-weight="700" fill="#db0009" stroke="#141414" stroke-width="8" paint-order="stroke fill">AHHH</text>
+  <text x="200" y="96" transform="rotate(18 220 84)" font-family="Lilita One, Impact, sans-serif" font-size="48" font-style="italic" font-weight="700" fill="#db0009" stroke="#141414" stroke-width="7" paint-order="stroke fill">!!</text>
+  <path d="M248 102 L296 116 L168 198 L146 178 Z" fill="#db0009" stroke="#141414" stroke-width="7" stroke-linejoin="round"/>
 </svg>`;

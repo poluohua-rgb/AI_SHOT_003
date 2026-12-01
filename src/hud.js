@@ -17,12 +17,13 @@ export const WOOD_ICON = `
 </svg>`;
 
 export const MEAT_ICON = `
-<svg viewBox="0 0 78 64" class="ic">
-  <circle cx="16" cy="14" r="9" fill="#f4ece4"/>
-  <circle cx="16" cy="50" r="8" fill="#f4ece4"/>
-  <rect x="12" y="14" width="8" height="36" rx="4" fill="#f4ece4"/>
-  <ellipse cx="48" cy="32" rx="22" ry="18" fill="#fff"/>
-  <ellipse cx="48" cy="32" rx="17" ry="13" fill="#c94a44"/>
+<svg viewBox="0 0 64 64" class="ic">
+  <path d="M33 0C20 8 6 20 8 36c2 18 16 28 32 26 18-2 26-16 24-32C62 12 46 2 33 0z" fill="#fff"/>
+  <path d="M33 5C22 12 14 22 16 34c1 4 6 3 9-2 5-8 14-10 24-5 2-8 0-16-6-20-6-3-16-4-27-2z" fill="#f3cfc2"/>
+  <path d="M36 24c-9 3-14 14-10 24 4 9 16 12 26 6 9-6 10-18 4-24-5-5-13-8-20-6z" fill="#d04540"/>
+  <path d="M30 32c6-4 12-1 14 4" stroke="#f8e6de" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+  <circle cx="36" cy="40" r="5" fill="#6a3c36"/>
+  <circle cx="36" cy="40" r="2.4" fill="#f6eee6"/>
 </svg>`;
 
 const LETTERS_TOP = [[0, 118], [118, 171], [171, 195], [195, 244], [244, 294], [294, 346], [346, 410], [410, 483]];
@@ -58,7 +59,7 @@ export class Hud {
         <rect id="gfill" x="654.5" y="540" width="11" height="80" fill="#0c25f7"/>
         <g id="gticks"></g>
         <g id="gicicles"></g>
-        <circle cx="660" cy="608" r="42" fill="#e7f4ff"/>
+        <circle cx="660" cy="608" r="38.2" fill="none" stroke="#eef8ff" stroke-width="2.4"/>
         <circle id="gbulb" cx="660" cy="608" r="37" fill="url(#bulb)"/>
         <text id="gtext" x="656" y="616" text-anchor="middle">-94</text>
         <g id="gmark" filter="url(#flake)">
@@ -72,7 +73,7 @@ export class Hud {
       <canvas id="white" width="720" height="900"></canvas>
       <canvas id="frost" width="720" height="900"></canvas>
       <div id="end">
-        <svg id="lip" viewBox="0 0 720 900"><path id="snowrim" fill="none" stroke="#f7fbff" stroke-width="5" stroke-linecap="round"/><path id="cliff" fill="none" stroke="#70565b" stroke-width="4" stroke-linecap="round"/><g id="specks" fill="#f7fbff"></g></svg>
+        <svg id="lip" viewBox="0 0 720 900"><path id="snowbank" fill="#d5e4f0"/><path id="cliff" fill="#70565b" fill-opacity="0.5"/><g id="specks" fill="#f7fbff"></g></svg>
         <div id="logo"></div>
         <img id="playfree" src="${A}playfree.png" draggable="false">
         <div id="search"><img src="${A}search-blank.png" draggable="false"><div id="typed"><img src="${A}search-full.png" draggable="false"></div></div>
@@ -108,11 +109,11 @@ export class Hud {
       ticks += `<rect x="680" y="${y.toFixed(1)}" width="${w}" height="2.4" rx="1.2" fill="#fff"/>`;
     }
     $('#gticks').innerHTML = ticks;
-    const spikes = [[626, 14], [634, 26], [642, 16], [649, 34], [656, 20], [663, 42], [670, 24], [677, 36], [684, 15], [692, 28]];
-    $('#gicicles').innerHTML = spikes.map(([x, len]) => {
-      const base = 638 + Math.abs(x - 660) * 0.15;
-      return `<path d="M${x - 4.5} ${base.toFixed(1)} L${x} ${(base + len).toFixed(1)} L${x + 4.5} ${base.toFixed(1)} Z" fill="#f7fbff" stroke="#d7eef8" stroke-width="0.6"/>`;
-    }).join('');
+    // Thick frost crust on the lower glass, broken into hanging points.
+    $('#gicicles').innerHTML = `
+      <path d="M624 652 L634 634 L646 622 L658 616 L672 618 L686 626 L700 640 L706 654 L696 664 L682 674 L670 664 L658 678 L646 666 L634 658 Z" fill="#f5fcff"/>
+      <path d="M634 648 C650 628 678 626 702 646" fill="none" stroke="#c6f1ff" stroke-width="8" stroke-linecap="round" opacity="0.85"/>
+      <path d="M640 656 L650 678 L662 658 L674 676 L686 654" fill="none" stroke="#f7fdff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>`;
 
     const logo = $('#logo');
     this.letters = [];
@@ -191,11 +192,23 @@ export class Hud {
 
   /** Snow-cliff rim of the end-card mud, in stage pixels. */
   setCliff(points) {
-    const line = (pts, dy) => pts.map((p, i) => `${i ? 'L' : 'M'}${(p[0]).toFixed(1)} ${(p[1] + dy).toFixed(1)}`).join('');
-    this.root.querySelector('#cliff').setAttribute('d', points.length ? line(points, 0) : '');
-    this.root.querySelector('#snowrim').setAttribute('d', points.length ? line(points, 7) : '');
-    const specks = points.filter((_, i) => i % 4 === 0).map((p) => `<circle cx="${p[0].toFixed(1)}" cy="${(p[1] - 8).toFixed(1)}" r="1.3"/>`).join('');
-    this.root.querySelector('#specks').innerHTML = specks;
+    const bank = this.root.querySelector('#snowbank');
+    const cliff = this.root.querySelector('#cliff');
+    const specks = this.root.querySelector('#specks');
+    if (!points.length) {
+      bank.setAttribute('d', '');
+      cliff.setAttribute('d', '');
+      specks.innerHTML = '';
+      return;
+    }
+    const edge = points.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('');
+    const a = points[0];
+    const b = points[points.length - 1];
+    bank.setAttribute('d', `${edge} L${b[0].toFixed(1)} 900 L${a[0].toFixed(1)} 900 Z`);
+    const up = points.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${(p[1] - 8).toFixed(1)}`).join('');
+    const down = [...points].reverse().map((p) => `L${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('');
+    cliff.setAttribute('d', `${up} ${down} Z`);
+    specks.innerHTML = points.filter((_, i) => i % 3 === 0).map((p) => `<circle cx="${p[0].toFixed(1)}" cy="${(p[1] + 5).toFixed(1)}" r="1.2"/>`).join('');
   }
 
   begin() {
@@ -251,8 +264,8 @@ export class Hud {
     this.gmark.setAttribute('transform', `translate(660 ${y.toFixed(1)})`);
     // watermark: 0 = bottom-left, 1 = top-right
     this.wm.style.opacity = wm.alpha * hudAlpha;
-    this.wm.style.left = `${wm.pos ? 566 : 42}px`;
-    this.wm.style.top = `${wm.pos ? 76 : 810}px`;
+    this.wm.style.left = `${wm.pos ? 566 : 44}px`;
+    this.wm.style.top = `${wm.pos ? 76 : 812}px`;
   }
 
   /** End card + transitions. t is absolute time. */
@@ -291,11 +304,11 @@ export class Hud {
     const typed = kf(t, [[34.62, 0], [34.7, 2 / 17], [34.9, 8 / 17], [35.25, 1]], linear);
     this.typed.style.width = `${Math.round(22 + Math.ceil(typed * 17) * (190 / 17))}px`;
     this.typed.style.opacity = typed > 0 ? 1 : 0;
-    const b1y = kf(t, [[34.733, -9], [34.78, -9], [34.82, 0]], linear);
+    const b1y = kf(t, [[34.7, -9], [34.75, -9], [34.8, 0]], linear);
     const b2y = kf(t, [[34.767, -9], [34.87, -9], [34.94, 0]], linear);
     this.b1.style.transform = `translateY(${b1y.toFixed(1)}px)`;
     this.b2.style.transform = `translateY(${b2y.toFixed(1)}px)`;
-    this.b1.style.opacity = t >= 34.733 ? 1 : 0;
+    this.b1.style.opacity = t >= 34.7 ? 1 : 0;
     this.b2.style.opacity = t >= 34.767 ? 1 : 0;
   }
 }
