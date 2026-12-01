@@ -69,11 +69,11 @@ const bear2Path = new Path([
 ]);
 
 const woodKeys = [
-  [7.72, 0], [8.65, 2300], [10.15, 2300], [11.15, 700], [14.98, 700], [15.96, 2850], [18.78, 2850], [19.93, 1200],
-  [26.6, 1200], [27.4, 170], [28.96, 170], [29.62, 2195], [29.85, 2195], [30.35, 100], [31.12, 100], [33, 1366],
+  [7.8333, 245], [8, 684], [8.5, 1927], [8.8667, 2300], [10.1, 2300], [11.2667, 700], [14.9667, 700], [15.9667, 2850],
+  [18.7667, 2850], [19.9667, 1200], [26.5667, 1200], [27.4, 170], [28.9667, 170], [29.6333, 2195], [30.4667, 100], [32.9667, 1314],
 ];
-const meatKeys = [[28.96, 0], [29.62, 1890], [29.85, 1890], [30.35, 80], [31.12, 80], [33, 1484]];
-const tempKeys = [[11.58, -94], [11.8, -77], [11.98, -58], [30.95, -58], [31.1, -29], [31.3, -4]];
+const meatKeys = [[28.9667, 0], [29.1667, 919], [29.5, 1556], [30.4667, 80], [32.9667, 1427]];
+const tempKeys = [[11.6333, -94], [11.6667, -89], [11.8333, -75], [12, -58], [30.9, -58], [31, -44], [31.0667, -33], [31.2667, -4]];
 
 export class Director {
   constructor(renderer, hud) {
@@ -266,8 +266,16 @@ export class Director {
     while (i < K.length - 2 && t >= K[i + 1][0]) i++;
     const a = K[i];
     const b = K[i + 1];
-    const u = t >= b[0] ? 1 : t <= a[0] ? 0 : smooth((t - a[0]) / (b[0] - a[0]));
-    const p = a.map((v, k) => lerp(v, b[k], u));
+    const span = b[0] - a[0];
+    const raw = t >= b[0] ? 1 : t <= a[0] || span <= 0 ? 0 : (t - a[0]) / span;
+    const easeName = typeof b[6] === 'string' ? b[6] : 'smooth';
+    const shaped = easeName === 'cut' ? (raw >= 1 ? 1 : 0)
+      : easeName === 'linear' ? raw
+      : easeName === 'in' ? easeIn(raw)
+      : easeName === 'in2' ? raw * raw
+      : easeName === 'out' ? easeOut(raw)
+      : smooth(raw);
+    const p = [0, 1, 2, 3, 4, 5].map((k) => lerp(a[k], b[k], shaped));
     const [, tx, tz, dist, pitch, yaw] = p;
     const ph = pitch * D2R;
     const yw = yaw * D2R;
@@ -407,10 +415,10 @@ export class Director {
 
     /* ------------------------------------------------ red camp -------- */
     const redOn = t < 11.65;
-    const fireR = ramp(t, 4.075, 4.45);
-    const burnR = ramp(t, 4.3, 4.6);
-    const vanR = ramp(t, 4.65, 4.9);
-    this.redFence.update({ hidden: !redOn || t >= 4.9, open: [1 - smooth(ramp(t, 0.55, 0.9))], burn: burnR, burnAt: 1.05, vanish: vanR });
+    const fireR = ramp(t, 4.1333, 4.4333);
+    const burnR = ramp(t, 4.4667, 4.7333);
+    const vanR = ramp(t, 4.7667, 4.9667);
+    this.redFence.update({ hidden: !redOn || t >= 4.9667, open: [1 - smooth(ramp(t, 0.55, 0.9))], burn: burnR, burnAt: 1.05, vanish: vanR });
     this.patchRed.visible = redOn;
     this.patchRed.scale.setScalar(6.7);
     this.fireRed.visible = redOn;
@@ -426,16 +434,16 @@ export class Director {
 
     /* ------------------------------------------------ orange camp ----- */
     const orangeOn = t > 16.3 && t < 30.78;
-    const fireO = ramp(t, 21.2, 21.52);
-    const burnO = ramp(t, 21.6, 21.82);
-    const vanO = ramp(t, 22.1, 22.6);
-    const frozen = smooth(ramp(t, 23.4, 23.7));
+    const fireO = ramp(t, 21.2, 21.7333);
+    const burnO = ramp(t, 21.8, 22.1333);
+    const vanO = ramp(t, 22.1333, 22.4333);
+    const frozen = smooth(ramp(t, 23.5333, 23.7333));
     this.orangeFence.update({ hidden: !orangeOn || t >= 22.6, burn: burnO, burnAt: ORANGE_HIT, vanish: vanO });
     if (fireO > 0 && t < 22.8) this.fenceFire(this.orangeFence, fireO, vanO, t);
     this.patchOrange.visible = orangeOn && frozen < 1;
     this.patchOrange.scale.setScalar(ORANGE_R + 1.4);
     this.patchOrange.material.opacity = 1 - frozen;
-    const smashed = smooth(ramp(t, 23.15, 23.4));
+    const smashed = smooth(ramp(t, 23.1667, 23.5333));
     this.furnaceO.visible = orangeOn;
     this.furnaceO.scale.setScalar(0.72);
     const fb = this.furnaceO.userData.barrel;
@@ -779,13 +787,12 @@ export class Director {
     const endCard = t >= 33.0;
     const hudAlpha = 1;
 
-    const wmFade = Math.min(1, Math.max(1 - ramp(t, 16.45, 16.65), ramp(t, 16.65, 16.85)));
     hud.setStatic({
-      wood: t >= 7.7 && !endCard ? kf(t, woodKeys, linear) : null,
-      meat: t >= 28.94 && !endCard ? kf(t, meatKeys, linear) : null,
+      wood: t >= 7.8333 && !endCard ? kf(t, woodKeys, linear) : null,
+      meat: t >= 28.9667 && !endCard ? kf(t, meatKeys, linear) : null,
       temp: kf(t, tempKeys, linear),
       gaugeColor: t > 31.1 ? '#16a0ff' : '#0c25f7',
-      wm: { alpha: endCard ? 0 : wmFade, pos: t >= 16.65 ? 1 : 0 },
+      wm: { alpha: endCard ? 0 : 1, pos: t >= 16.6667 ? 1 : 0 },
       hudAlpha: endCard ? 0 : hudAlpha,
     });
     hud.setEnd(this.time);
@@ -806,10 +813,8 @@ export class Director {
         hud.put(x, y - 46, spinner(osc), o);
       }
       if (t > 1.78 && t < 2.6) hud.put(x, y - 44 + bob, BULB, pop(1.78, 2.6));
-      if (t > 2.52 && t < 3.42) hud.emoji(x, y - 46 + bob, 'devil', 84, pop(2.52, 3.42));
-      if (t > 5.48 && t < 6) hud.emoji(x, y - 46 + bob, 'starstruck', 84, pop(5.48, 6));
-      if (t > 5.96 && t < 6.6) hud.emoji(x, y - 46 + bob, 'astonished', 84, pop(5.96, 6.6));
-      if (t > 6.56 && t < 7.35) hud.emoji(x, y - 46 + bob, 'starstruck', 84, pop(6.56, 7.35));
+      if (t > 2.6 && t < 3.4) hud.emoji(x, y - 46 + bob, 'devil', 84, pop(2.6, 3.4));
+      if (t > 5.5 && t < 7.2667) hud.emoji(x, y - 46 + bob, 'starstruck', 84, pop(5.5, 7.2667));
       if (t > 8.76 && t < 10.12) hud.emoji(x + 14, y - 30 + bob, 'persevere', 112, pop(8.76, 10.12));
     }
     if (this.red.visible && t < 5.3) {

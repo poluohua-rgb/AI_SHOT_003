@@ -1,52 +1,61 @@
 export const FOV = 42;
 
 /**
- * Camera keyframes: [time, targetX, targetZ, distance, pitch°, yaw°].
- * The camera orbits a ground target; yaw 0 looks north.
- * Times are exact reference seconds (frame / 30). Keys at or after 33 s are the end card.
+ * Camera keyframes: [time, targetX, targetZ, distance, pitch°, yaw°, ease?].
+ * Times are exact reference seconds (frame / 30). The optional ease names how
+ * the camera arrives at that key: smooth (default), linear, in, out, or cut.
+ * Yaw 0 looks north. The end card is the hard cut at 33 s.
  */
-export const CAMERA_KEYS = [
-  [0.1, -8.69, -14.18, 17.74, 21.4, 16],
-  [1.1, -6.47, -16.61, 21.07, 21.4, 16],
-  [2.03, -6.47, -16.61, 21.07, 21.4, 16],
-  [2.4, -2.44, -9.47, 17.7, 21.4, 15.75],
-  [3.27, -2.44, -9.47, 17.7, 22, 15.75],
-  [3.7, -6.96, -13.59, 30.5, 63.8, 0],
-  [6.6, -6.96, -13.59, 30.5, 63.8, 0],
-  [7.6, -12.0, -21.2, 20.5, 59, 0],
-  [7.9, -12.2, -21.95, 19.5, 58, 0],
-  [8.7, -12.2, -21.95, 19.5, 58, 0],
-  [9.2, -6.0, -14.5, 21, 50, 0],
-  [9.6, -7.5, -12.5, 20, 46, 0],
-  [10.1, -2.41, -9.28, 20.07, 43, 0],
-  [11, -2.41, -9.28, 20.07, 43, 0],
-  [11.4, 1.2, -7.8, 20.07, 43, 0],
-  [11.6, 1.2, -7.8, 20.07, 43, 0],
-  [11.82, 0, -3.2, 38.9, 48.9, 0],
-  [12.1, 0, -3.2, 38.9, 48.9, 0],
-  [12.367, 0, -3.4, 38, 48.9, 0],
-  [12.368, 0.8, -11.3, 29, 45, 0],
-  [13, -4.6, -11.9, 24.5, 45, 0],
-  [14.6, -4.6, -11.9, 24.5, 45, 0],
-  [15.3, -7.7, -13.9, 24.5, 46, 0],
-  [15.65, -7.7, -13.9, 24.5, 46, 0],
-  [16.05, -8.3, -11.9, 19, 46, 0],
-  [16.3, -8.3, -11.9, 19, 46, 0],
-  [16.85, 7.5, -18, 27, 48, 0],
-  [18, 7.5, -18, 27, 48, 0],
-  [18.6, 2.71, -13.94, 30.2, 45, 0],
-  [20.83, 2.71, -13.94, 30.2, 45, 0],
-  [21.1, 18.0, -25.0, 40, 48, 0],
-  [21.46, 18.0, -25.0, 40, 48, 0],
-  [21.92, 15.9, -22.1, 25.5, 48, 0],
-  [22.6, 17.8, -21.3, 23.5, 48, 0],
-  [23.85, 17.8, -21.3, 23.5, 48, 0],
-  [24.85, 2.54, -13.11, 29.6, 45, 0],
-  [30.7, 2.54, -13.11, 29.6, 45, 0],
-  [30.9, 0, -3, 72, 56, 0],
-  [31.2, 0, -0.5, 78, 50, 0],
-  [32.999, 0, -4, 71, 50, 0],
-  [33.0, 400, 0, 50, 78, 0],
-  [37.2, 400, 0, 48, 78, 0],
+const P = {
+  open: [-8.69, -14.18, 17.74, 21.4, 16],
+  gate: [-6.47, -16.61, 21.07, 21.4, 16],
+  fire: [-2.44, -9.47, 17.7, 22, 15.75],
+  both: [-6.96, -13.59, 30.5, 63.8, 0],
+  loot: [-12.2, -21.95, 19.5, 58, 0],
+  back: [-7.5, -12.5, 20, 46, 0],
+  home: [-2.41, -9.28, 20.07, 43, 0],
+  wide: [0, -3.4, 38, 48.9, 0],
+  fight: [-4.6, -11.9, 24.5, 45, 0],
+  pile: [-7.7, -13.9, 24.5, 46, 0],
+  carry: [-8.3, -11.9, 19, 46, 0],
+  orangeFar: [7.5, -18, 27, 48, 0],
+  tower: [2.71, -13.94, 30.2, 45, 0],
+  orange: [18, -25, 40, 48, 0],
+  orangeIn: [17.8, -21.3, 23.5, 48, 0],
+  boss: [2.54, -13.11, 29.6, 45, 0],
+  town: [0, -0.5, 78, 50, 0],
+  end: [400, 0, 50, 78, 0],
+  end2: [400, 0, 48, 78, 0],
+};
+const k = (frame, pose, ease) => [frame / 30, ...pose, ...(ease ? [ease] : [])];
 
+export const CAMERA_KEYS = [
+  // S1 chase, pan f0001–f0016, hold to f0058
+  k(0, P.open), k(1, P.open), k(16, P.gate), k(58, P.gate),
+  // S2 campfire, pan f0059–f0072, hold to f0095
+  k(59, P.gate), k(72, P.fire), k(95, P.fire),
+  // S3 both camps, pull-back f0096–f0110, hold to f0204
+  k(96, P.fire), k(110, P.both), k(204, P.both),
+  // S4 loot run, follow f0205–f0219, hold to f0257
+  k(205, P.both), k(216, [-12.0, -21.2, 20.5, 59, 0]), k(219, P.loot), k(257, P.loot),
+  // S5 return, f0258–f0273 and f0276–f0298, locked to f0346
+  k(258, P.loot), k(273, P.back), k(276, P.back), k(298, P.home), k(346, P.home),
+  // S6 furnace reveal, zoom-out f0347–f0359, hold to f0370
+  k(347, P.home), k(359, P.wide), k(370, P.wide),
+  // S7 one continuous zoom f0371–f0381, then locked. No hard cut.
+  k(371, P.wide), k(381, P.fight), k(438, P.fight),
+  // S8 wood pile f0439–f0449, hold, small pan f0468–f0477
+  k(439, P.fight), k(449, P.pile), k(467, P.pile), k(468, P.pile), k(477, P.carry), k(483, P.carry),
+  // S9 whip to the orange camp f0484–f0506, hold to f0542
+  k(484, P.carry), k(506, P.orangeFar), k(542, P.orangeFar),
+  // S10 ease-in back to the tower f0543–f0558 (late peak), hold to f0625
+  k(543, P.orangeFar), k(558, P.tower, 'in2'), k(625, P.tower),
+  // S11 whip with the beam, zoom through the burn, follow the bear out
+  k(626, P.tower), k(634, P.orange), k(650, P.orange), k(675, P.orangeIn, 'linear'), k(705, P.orangeIn), k(721, P.orangeIn),
+  // S12 pan back to the blue camp f0727–f0739, then locked through the boss fight
+  k(727, P.orangeIn), k(739, P.boss), k(922, P.boss),
+  // S13 town zoom-out f0923–f0936, then locked
+  k(923, P.boss), k(936, P.town), k(989, P.town),
+  // S14 hard cut into the end card at f0990
+  k(990, P.end, 'cut'), [37.2, ...P.end2],
 ];
