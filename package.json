@@ -7,7 +7,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "capture": "node tools/capture.mjs --out out/frames",
-    "record": "bash tools/record.sh"
+    "record": "bash tools/record.sh",
+    "fidelity": "python3 tools/fidelity/score.py --out fidelity/runs/latest.json",
+    "fidelity:ref": "bash tools/fidelity/ref.sh"
   },
   "repository": {
     "type": "git",
