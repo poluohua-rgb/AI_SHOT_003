@@ -1029,6 +1029,9 @@ export function makeCabin({ style = 'blue', w = 2.9, d = 2.2, h = 1.3, roof } = 
     roofGoldTex ||= roofTexture('#e6a84c', '#b87a2c', null);
   }
   const g = G();
+  const town = roof === 'town';
+  // Reference f0967: the town houses stand taller, their log walls and lit windows showing under the roofs.
+  if (town) h *= 1.45;
   const wallColor = style === 'blue' ? 0x4a3440 : 0x6b4a3a;
   const wall = texMat('logwall', { color: style === 'blue' ? 0xffffff : 0xc8a49a, fallback: wallColor });
   g.add(M(new THREE.BoxGeometry(w, h, d), wall, 0, h / 2, 0));
@@ -1046,6 +1049,8 @@ export function makeCabin({ style = 'blue', w = 2.9, d = 2.2, h = 1.3, roof } = 
   }
   const trim = texMat('metal', { color: 0x7c8fc0, repeat: [3, 0.2], fallback: 0x3f4c6c });
   const RW = w + 0.8;
+  const snowMat = style === 'blue' ? texMat('snow', { repeat: [0.3, 0.3], fallback: 0xeef2fa }) : null;
+  const rollGeo = new THREE.CylinderGeometry(0.11, 0.11, RW - 0.1, 8).rotateZ(Math.PI / 2);
   const y0 = h + rise - (rise / (d / 2)) * run;
   for (const s of [-1, 1]) {
     const cz = (s * run) / 2;
@@ -1053,6 +1058,12 @@ export function makeCabin({ style = 'blue', w = 2.9, d = 2.2, h = 1.3, roof } = 
     const r = M(new THREE.BoxGeometry(RW, 0.18, slope), roofMat, 0, cy, cz);
     r.rotation.x = s * ang;
     g.add(r);
+    // snow rolled over the eave; the snow on the slopes is in the roof texture
+    if (snowMat) {
+      const roll = M(rollGeo, snowMat, 0, 0.1, s * (slope / 2 - 0.04));
+      roll.scale.set(1, town ? 1 : 0.7, town ? 1 : 0.7);
+      r.add(roll);
+    }
     const e = M(new THREE.BoxGeometry(RW + 0.06, 0.24, 0.24), trim, 0, y0 + 0.02, s * run);
     e.rotation.x = s * ang;
     g.add(e);
@@ -1077,17 +1088,40 @@ export function makeCabin({ style = 'blue', w = 2.9, d = 2.2, h = 1.3, roof } = 
   }
   const ridge = M(new THREE.BoxGeometry(RW + 0.06, 0.26, 0.34), trim, 0, h + rise + 0.1, 0);
   g.add(ridge);
+  if (town) g.add(M(rollGeo, snowMat, 0, h + rise + 0.26, 0));
   const winMat = basic(0xffd36a, { map: tex('window') });
   const wins = [
     [-w * 0.26, h * 0.56, d / 2 + 0.02, 0],
     [w * 0.26, h * 0.56, d / 2 + 0.02, 0],
     [w / 2 + 0.02, h * 0.56, 0, Math.PI / 2],
   ];
+  if (town) wins.push([-w / 2 - 0.02, h * 0.56, 0, -Math.PI / 2], [0, h * 0.56, -d / 2 - 0.02, Math.PI]);
+  const frameMat = lam(0x3a2622);
+  const frameGeo = new THREE.BoxGeometry(0.8, 0.74, 0.05);
+  const sillGeo = new THREE.BoxGeometry(0.86, 0.07, 0.14);
   for (const [x, y, z, ry] of wins) {
     const wn = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.6), winMat);
     wn.position.set(x, y, z);
     wn.rotation.y = ry;
     g.add(wn);
+    // timber frame behind the pane and a snow-capped sill under it
+    const fr = G(x, y, z);
+    fr.rotation.y = ry;
+    fr.add(M(frameGeo, frameMat, 0, 0, -0.015));
+    fr.add(M(sillGeo, frameMat, 0, -0.38, 0.04));
+    if (snowMat) fr.add(M(new THREE.BoxGeometry(0.84, 0.04, 0.12), snowMat, 0, -0.33, 0.05));
+    g.add(fr);
+  }
+  // dark corner timbers
+  const cornerGeo = new THREE.CylinderGeometry(0.11, 0.11, h, 6);
+  const cornerMat = texMat('tower_log', { repeat: [0.5, 1], fallback: 0x3a2a30 });
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(M(cornerGeo, cornerMat, (x * w) / 2, h / 2, (z * d) / 2));
+  if (town) {
+    // stone chimney through the back slope with a snow cap
+    const cx = w * 0.28;
+    const chim = M(new THREE.BoxGeometry(0.42, rise + 0.7, 0.42), texMat('stone_blocks', { repeat: [0.4, 0.6], fallback: 0x62799f }), cx, h + (rise + 0.7) / 2, -d * 0.2);
+    g.add(chim);
+    g.add(M(new THREE.BoxGeometry(0.52, 0.08, 0.52), snowMat, cx, h + rise + 0.74, -d * 0.2));
   }
   g.add(M(new THREE.BoxGeometry(0.7, 1.05, 0.08), lam(0x3a2622), 0, 0.53, d / 2 + 0.03));
   g.userData = { roofMat, winMat, ridge: h + rise + 0.23 };
