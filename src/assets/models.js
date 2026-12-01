@@ -769,8 +769,8 @@ export function makeFurnace() {
   // Reference T1: a stave bucket that flares towards its molten mouth (height ~1.2x its top
   // diameter) over a glowing fire chamber.
   const S = 0.88;
-  // the hearth stones are lit by the fire inside them, hence the warm emissive
-  const stone = texMat('stones', { repeat: [1, 1], color: 0xc09080, emissive: 0x5a240c, fallback: 0x6f6068, shared: false });
+  // the hearth stones are lit by the fire inside them, hence the warm albedo and emissive (reference f0880 reads ~#bd7c45)
+  const stone = texMat('stones', { repeat: [1, 1], color: 0xf4b450, emissive: 0x5a3004, fallback: 0x6f6068, shared: false });
   const hearth = [];
   // Reference f0365-f0880: the barrel floats on a wide ring of pillow-shaped stone struts; from the raised
   // camera the fire chamber inside the ring glows orange around the barrel's foot and through the arched
@@ -858,7 +858,7 @@ export function makeFurnace() {
     const hot = melt.visible;
     glowMat.color.copy(hot ? lit : cold);
     coreMat.color.copy(hot ? litCore : cold);
-    if (stone.emissive) stone.emissive.setHex(hot ? 0x5a240c : 0x000000);
+    if (stone.emissive) stone.emissive.setHex(hot ? 0x5a3004 : 0x000000);
   };
   for (const m of [chamber, core, ...hearth]) m.onBeforeRender = heat;
   g.userData = { barrel, melt, melt2, glowMat };
