@@ -1,5 +1,5 @@
 // Lays out every factory model on a 1 m grid and reports world bounding boxes (window.__dims).
-// Served by Vite at /tools/assets/viewer/. ?view=front|side|top, ?only=name1,name2
+// Served by Vite at /tools/assets/viewer/. ?view=front|side|top|game, ?only=name1,name2
 import * as THREE from 'three';
 import * as A from '/src/assets/index.js';
 
@@ -120,8 +120,10 @@ if (view === 'front') cam.position.set(x / 2, halfH - 0.5, 50);
 else if (view === 'side') {
   cam.position.set(x / 2 + 50, halfH - 0.5, 0);
 }
+// 'game': the ad's raised three-quarter camera (about 35 degrees down, 30 degrees off the front)
+else if (view === 'game') cam.position.set(x / 2 + 25, halfH - 0.5 + 35, 43);
 else cam.position.set(x / 2, 50, 0.01);
-cam.lookAt(view === 'side' ? x / 2 : x / 2, view === 'top' ? 0 : halfH - 0.5, 0);
+cam.lookAt(x / 2, view === 'top' ? 0 : halfH - 0.5, 0);
 scene.add(cam);
 renderer.render(scene, cam);
 document.getElementById('dims').textContent = Object.entries(dims).map(([k, d]) => `${k.padEnd(12)} w ${d.w}  h ${d.h}  d ${d.d}`).join('\n');

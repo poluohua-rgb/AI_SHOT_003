@@ -108,7 +108,8 @@
     600,
     840
    ]
-  ]
+  ],
+  "grow": 200
  },
  "roof_gold": {
   "cat": "roofGold",
@@ -134,7 +135,8 @@
     340,
     478
    ]
-  ]
+  ],
+  "grow": 200
  },
  "charred": {
   "cat": "post",
@@ -168,7 +170,8 @@
     285,
     740
    ]
-  ]
+  ],
+  "grow": 200
  },
  "tower_wood": {
   "cat": "tower",
@@ -180,7 +183,8 @@
     150,
     560
    ]
-  ]
+  ],
+  "grow": 200
  },
  "town_wall": {
   "cat": "townWall",
@@ -218,7 +222,8 @@
     310,
     588
    ]
-  ]
+  ],
+  "grow": 200
  },
  "trees": {
   "cat": [
@@ -252,7 +257,8 @@
     160,
     330
    ]
-  ]
+  ],
+  "grow": 200
  },
  "bear_scales": {
   "cat": "bearArmor",
@@ -264,7 +270,8 @@
     630,
     460
    ]
-  ]
+  ],
+  "grow": 200
  },
  "parka": {
   "cat": "parka",
@@ -283,7 +290,8 @@
     480,
     668
    ]
-  ]
+  ],
+  "grow": 200
  },
  "meat": {
   "cat": "meat",
@@ -298,7 +306,8 @@
   ],
   "keep": {
    "a_min": 15
-  }
+  },
+  "grow": 200
  },
  "sticks": {
   "cat": "sticks",
@@ -313,7 +322,8 @@
   ],
   "keep": {
    "a_min": 6
-  }
+  },
+  "grow": 200
  },
  "fence_band_red": {
   "cat": "band",

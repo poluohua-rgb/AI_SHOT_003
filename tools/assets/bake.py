@@ -449,17 +449,17 @@ def wall_banner():
 @recipe('pine', 256, use='pine tiers (ConeGeometry UVs: u around, v up the slant)')
 def pine():
     # Reference spruces: each tier is a snow load (#dee6f1, cool shading) over a ragged dark fringe of needles
-    # (#4e5a74..#8e98ac) along its lower rim, with icicle-like drips of snow running into the fringe.
+    # (#66738e..#a2acbf) along its lower rim, with icicle-like drips of snow running into the fringe.
     n = 256
     u, v = uv(n)
     snowv = spectral(n, 174, beta=2.0, fmin=3, fmax=40)
     snow = ramp(snowv, [(0, H('#c3cde0')), (0.5, H('#d6dfec')), (1, H('#e6edf6'))])
     snow = shade(snow, 1 - 0.12 * smoothstep(0.3, 0.75, v))
     needles = spectral(n, 171, beta=1.6, fmin=6, fmax=80, stretch=(1, 5))
-    dark = ramp(needles, [(0, H('#4e5a74')), (0.5, H('#66738e')), (1, H('#8e98ac'))])
+    dark = ramp(needles, [(0, H('#66738e')), (0.5, H('#7f8ba4')), (1, H('#a2acbf'))])
     rag = (spectral(n, 172, beta=1.8, fmin=4, fmax=24, stretch=(4, 1)) - 0.5) * 0.22
     drips = smoothstep(0.62, 0.8, spectral(n, 175, beta=1.4, fmin=8, fmax=40, stretch=(8, 1))) * 0.16
-    edge = 0.68 + rag + drips
+    edge = 0.74 + rag + drips
     fringe = smoothstep(edge - 0.025, edge + 0.025, v)
     rgb = mix(snow, dark, fringe)
     rgb = shade(rgb, 1 - 0.25 * smoothstep(0.9, 1.0, v))
@@ -533,23 +533,6 @@ def quilt(n, seed, lit, mid, dark, rows=3):
     return rgb, folds * 0.6 + puff * 0.3 - stitch * 0.3
 
 
-def straps(rgb, hgt, leather, leather_dk, belt_v=0.18):
-    """Cross-chest harness (front is u = 0 / 1 on a CylinderGeometry torso) and a waist belt."""
-    n = rgb.shape[0]
-    u, v = uv(n)
-    du = np.minimum(u, 1 - u) * np.where(u < 0.5, 1, -1)
-    s1 = smoothstep(0.022, 0.012, np.abs(du - (v - 0.55) * 0.35))
-    s2 = smoothstep(0.022, 0.012, np.abs(du + (v - 0.55) * 0.35))
-    sv = ((v > 0.2) & (v < 0.95)).astype(np.float32)
-    belt = smoothstep(0.04, 0.03, np.abs(v - belt_v))
-    m = np.clip((s1 + s2) * sv + belt, 0, 1)
-    tone = ramp(spectral(n, 231, beta=1.6, fmin=8, fmax=120), [(0, H(leather_dk)), (1, H(leather))])
-    rgb = mix(rgb, tone, m)
-    pouch = (smoothstep(0.05, 0.04, np.abs(du - 0.12)) * smoothstep(0.06, 0.05, np.abs(v - belt_v + 0.05)))
-    rgb = mix(rgb, col(H(leather_dk), (n, n)), pouch)
-    return rgb, hgt + m * 0.8 + pouch
-
-
 PARKAS = {
     'chief': ('#2a80b0', '#22628f', '#1a4a72', True),
     'recruit': ('#5282c8', '#385689', '#27406c', False),
@@ -559,13 +542,43 @@ PARKAS = {
 }
 
 
+@recipe('leather', 256, use='survivor harness straps, belt and pouches: worn brown leather with stitched edges (u along the strap)')
+def leather():
+    n = 256
+    u, v = uv(n)
+    grain = spectral(n, 301, beta=1.8, fmin=6, fmax=90)
+    wear = spectral(n, 302, beta=2.6, fmin=1.5, fmax=10)
+    t = grain * 0.55 + wear * 0.45
+    rgb = ramp(t, [(0, H('#473035')), (0.45, H('#6b3a31')), (0.8, H('#894433')), (1, H('#a05a40'))])
+    # stitch rows near both strap edges
+    edge = np.minimum(v, 1 - v)
+    stitch = smoothstep(0.03, 0.015, np.abs(edge - 0.12)) * (np.mod(u * 24, 1) < 0.55)
+    rgb = mix(rgb, col(H('#c49a7a'), (n, n)), stitch * 0.55)
+    rgb = mix(rgb, col(H('#3a262a'), (n, n)), smoothstep(0.06, 0.0, edge) * 0.6)
+    emit('leather', ('', rgb, 'albedo'), ('_n', normal_from_height(grain * 1.5 - stitch * 0.6 - smoothstep(0.06, 0.0, edge), 1.0), 'normal'))
+
+
+@recipe('knit', 256, use='recruit knit cap: cerulean rib knit (u around, v up), 16 ribs per repeat')
+def knit():
+    n = 256
+    u, v = uv(n)
+    ribs = 16
+    fu = np.mod(u * ribs, 1)
+    fv = np.mod(v * ribs * 1.6 + np.abs(fu - 0.5) * 0.9, 1)
+    loop = np.sin(np.pi * fu) ** 0.6 * (0.6 + 0.4 * np.sin(np.pi * fv))
+    fuzz = spectral(n, 311, beta=1.3, fmin=20, fmax=128)
+    t = np.clip(loop * 0.8 + fuzz * 0.2, 0, 1)
+    rgb = ramp(t, [(0, H('#1f3560')), (0.35, H('#385689')), (0.75, H('#4a74b4')), (1, H('#5a86c8'))])
+    emit('knit', ('', rgb, 'albedo'), ('_n', normal_from_height(loop * 2.5, 1.0), 'normal'))
+
+
 @recipe('parka', 512, use='parka torso per variant (u around, front at u = 0; v up); _sleeve = the same cloth without the harness')
 def parka():
     for i, (k, (lit, mid, dark, harness)) in enumerate(PARKAS.items()):
         rgb, hgt = quilt(512, 240 + i, lit, mid, dark)
         if harness:
+            # the cross-harness is geometry with its own 'leather' material, so the coat carries no straps
             save(f'parka_{k}_sleeve', rgb, 'albedo', 'repeat', 512, RECIPES['parka'][4])
-            rgb, hgt = straps(rgb, hgt, '#7a4632', '#3e2a26')
         save(f'parka_{k}', rgb, 'albedo', 'repeat', 512, RECIPES['parka'][4])
         save(f'parka_{k}_n', normal_from_height(hgt * 3, 1.0), 'normal', 'repeat', 512, RECIPES['parka'][4])
 
@@ -618,55 +631,60 @@ def bear_fur():
     strands = spectral(n, 272, beta=1.4, fmin=12, fmax=300, stretch=(1, 8))
     clumps = spectral(n, 273, beta=2.0, fmin=8, fmax=60, stretch=(1, 3))
     t = breakup * 0.7 + clumps * 0.2 + strands * 0.1
-    rgb = ramp(t, [(0, H('#aab2c8')), (0.35, H('#d3d7e3')), (0.7, H('#e3e8f2')), (1, H('#f2f5fa'))])
+    rgb = ramp(t, [(0, H('#b4b8c6')), (0.35, H('#dadce4')), (0.7, H('#e8eaf0')), (1, H('#f6f6f9'))])
+    # v runs top (0) to underside (1) on the body spheres and down the legs: cool body shading into a
+    # darker underbelly and paws, with the strand noise breaking up the boundary.
+    u, v = uv(n)
+    belly = smoothstep(0.55, 0.95, v + (clumps - 0.5) * 0.12)
+    rgb = mix(rgb, ramp(t, [(0, H('#a0a5b8')), (1, H('#c2c6d4'))]), belly * 0.6)
+    rgb = mix(rgb, col(H('#6a6775'), (n, n)), smoothstep(0.92, 1.0, v) * 0.3)
     emit('bear_fur', ('', rgb, 'albedo'), ('_n', normal_from_height((clumps * 0.7 + strands * 0.3) * 3, 1.0), 'normal'))
 
 
 @recipe('bear_scales', 1024, use='armoured bear back and flanks: overlapping pangolin scales; v runs head (0) to tail (1)')
 def bear_scales():
+    # Overlapping pangolin scales: rows of rounded plates whose free edge points tailwards (v+). Head-side rows
+    # lie on top, so each pixel belongs to the head-most disc covering it; that tiles exactly (16 rows x 9 columns).
     n = 1024
-    R = 58.0
-    hgt = np.zeros((n, n), np.float32)
-    shade_v = np.zeros((n, n), np.float32)
-    tone = np.zeros((n, n), np.float32)
-    rg = rng(281)
+    rows, cols = 16, 9
+    rh, cw = n / rows, n / cols
+    R = cw * 0.6
     yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
-    row_h = R * 1.05
-    rows = int(n / row_h) + 2
-    cols = int(n / (R * 1.7)) + 2
-    for r in range(rows):
-        cy = r * row_h
-        for c in range(cols):
-            cx = c * R * 1.7 + (R * 0.85 if r % 2 else 0) + (rg.random() - 0.5) * 4
-            rr = R * (0.95 + rg.random() * 0.15)
-            tv = rg.random()
-            y0, y1 = int(cy - rr * 1.3) - 2, int(cy + rr) + 2
-            x0, x1 = int(cx - rr) - 2, int(cx + rr) + 2
-            ys = np.arange(y0, y1) % n
-            xs = np.arange(x0, x1) % n
-            sy = yy[y0 - y0:y1 - y0, 0:x1 - x0] + y0
-            sx = xx[0:y1 - y0, 0:x1 - x0] + x0
-            dx = (sx - cx) / rr
-            dy = (sy - cy) / rr
-            inside = (dx * dx + np.maximum(dy, 0) ** 2 * 1.0 + np.minimum(dy, 0) ** 2 * 0.35) < 1
-            d = np.sqrt(dx * dx + np.maximum(dy, 0) ** 2 + np.minimum(dy, 0) ** 2 * 0.35)
-            dome = np.clip(1 - d, 0, 1)
-            sub = np.ix_(ys, xs)
-            hgt[sub] = np.where(inside, 0.2 + dome * 0.8, hgt[sub])
-            shade_v[sub] = np.where(inside, np.clip(0.75 - dy * 0.45, 0, 1), shade_v[sub])
-            tone[sub] = np.where(inside, tv, tone[sub])
-    edge = smoothstep(0.32, 0.18, hgt)
-    t = np.clip(shade_v * 0.75 + tone * 0.15 + hgt * 0.1, 0, 1)
-    rgb = ramp(t, [(0, H('#9195b1')), (0.45, H('#b2b6ca')), (0.85, H('#d5dae9')), (1, H('#e4e8f2'))])
-    rgb = mix(rgb, col(H('#6a6986'), (n, n)), edge * 0.85)
-    emit('bear_scales', ('', rgb, 'albedo'), ('_n', normal_from_height(gauss_blur(hgt, 1.0) * 6, 1.0), 'normal'))
+    hgt = np.zeros((n, n), np.float32)
+    dyv = np.zeros((n, n), np.float32)
+    tone = np.zeros((n, n), np.float32)
+    covered = np.zeros((n, n), bool)
+    base = np.floor(yy / rh)
+    for off in (1, 0, -1):
+        k = base + off
+        cy = k * rh
+        shift = np.where(np.mod(k, 2) == 1, cw / 2, 0)
+        for dc in (-1, 0, 1):
+            ci = np.round((xx - shift) / cw) + dc
+            cx = ci * cw + shift
+            dx = (xx - cx) / R
+            dy = (yy - cy) / R
+            d = np.sqrt(dx * dx + dy * dy)
+            inside = d < 1
+            kk = np.mod(k, rows).astype(np.int32)
+            cc = np.mod(ci, cols).astype(np.int32)
+            tv = cell_values(kk * cols + cc, 283)
+            hgt = np.where(inside, 1 - d ** 2, hgt)
+            dyv = np.where(inside, dy, dyv)
+            tone = np.where(inside, tv, tone)
+            covered |= inside
+    edge = smoothstep(0.22, 0.04, hgt)
+    t = np.clip(0.95 - np.clip(dyv, 0, 1) * 0.45 + (tone - 0.5) * 0.25, 0, 1) * (0.55 + 0.45 * np.sqrt(hgt))
+    rgb = ramp(t, [(0, H('#7c7f9c')), (0.3, H('#9195b1')), (0.6, H('#b2b6ca')), (0.85, H('#d5dae9')), (1, H('#e4e8f2'))])
+    rgb = mix(rgb, col(H('#6a6986'), (n, n)), edge * 0.9)
+    emit('bear_scales', ('', rgb, 'albedo'), ('_n', normal_from_height(gauss_blur(hgt, 1.5) * 5, 1.0), 'normal'))
 
 
 @recipe('bear_belly', 512, use='armoured bear snout, chest and belly: smooth cool-grey fur')
 def bear_belly():
     n = 512
     t = spectral(n, 291, beta=2.2, fmin=2, fmax=40) * 0.7 + spectral(n, 292, beta=1.4, fmin=12, fmax=150, stretch=(1, 6)) * 0.3
-    rgb = ramp(t, [(0, H('#808ba5')), (0.6, H('#9aa3ba')), (1, H('#aeb6ca'))])
+    rgb = ramp(t, [(0, H('#a2aac0')), (0.6, H('#bcc2d3')), (1, H('#d0d5e2'))])
     emit('bear_belly', ('', rgb, 'albedo'))
 
 

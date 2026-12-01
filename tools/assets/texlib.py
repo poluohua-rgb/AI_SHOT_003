@@ -132,6 +132,9 @@ def grade(rgb, gain=(1, 1, 1), contrast=1.0, pivot=None, chroma=1.0, tone=0.0):
         opp[..., 1] = m[1] + (opp[..., 1] - m[1]) * ca
         opp[..., 2] = m[2] + (opp[..., 2] - m[2]) * cb + tone * (opp[..., 0] - m[0])
         lin = opp @ _OPP_INV.T
+    # soft knee above 0.85 so near-white albedos keep their detail instead of clipping flat
+    k = 0.85
+    lin = np.where(lin > k, k + (1 - k) * np.tanh((lin - k) / (1 - k)), lin)
     return lin_to_srgb(np.maximum(lin, 0))
 
 

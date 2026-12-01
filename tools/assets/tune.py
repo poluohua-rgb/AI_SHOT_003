@@ -19,11 +19,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TEXTURES = {
     'snow': ['snow'], 'dirt': ['dirt_patch'], 'fence_bark': ['bark'], 'fence_band': ['band_blue'],
     'fence_band_red': ['band_red'], 'roof_blue': ['roof_blue'], 'roof_gold': ['roof_gold'], 'furnace': ['metal'],
-    'tower_wood': ['tower_log'], 'town_wall': ['wall_banner', 'stone_blocks'], 'town_roof': ['roof_town'], 'trees': ['pine'],
+    'tower_wood': ['tower_log'], 'town_wall': ['wall_banner', 'stone_blocks'], 'town_roof': ['roof_town'],
     'bear_white': ['bear_fur'], 'bear_scales': ['bear_scales'], 'parka': ['parka_chief', 'parka_chief_sleeve'],
     'meat': ['meat'], 'sticks': ['split_wood'], 'charred': ['charred'], 'fence_orange': ['stake'],
 }
-LIMITS = {'gain': (0.25, 8.0), 'contrast': (0.25, 2.5), 'chroma': (0.3, 4.0), 'tone': (-1.5, 1.5), 'detail': (0.25, 3.0)}
+LIMITS = {'gain': (0.25, 6.0), 'contrast': (0.25, 2.5), 'chroma': (0.6, 1.6), 'tone': (-0.3, 0.3), 'detail': (0.25, 3.0)}
+
+# Near-white albedos only clip under more gain; their brightness comes from the material's emissive lift.
+GAIN_MAX = {'bear_fur': 1.2, 'snow': 1.2}
 
 
 def lin(hexc):
@@ -45,14 +48,14 @@ for region, names in TEXTURES.items():
         continue
     t = tune.get(names[0], {'gain': [1.0, 1.0, 1.0], 'contrast': 1.0})
     ratio = (lin(r['ref_rgb']) + 1e-3) / (lin(r['our_rgb']) + 1e-3)
-    gain = np.clip(np.array(t['gain']) * ratio ** args.rate, *LIMITS['gain'])
+    gain = np.clip(np.array(t['gain']) * ratio ** args.rate, LIMITS['gain'][0], GAIN_MAX.get(names[0], LIMITS['gain'][1]))
     contrast = float(np.clip(t['contrast'] * (1 / max(r['sd_ratio'][0], 0.05)) ** (args.rate * 0.75), *LIMITS['contrast']))
     c0 = t.get('chroma', 1.0)
     c0 = [c0, c0] if np.isscalar(c0) else c0
     chroma = [round(float(np.clip(c * (1 / max(r['sd_ratio'][k], 0.05)) ** (args.rate * 0.75), *LIMITS['chroma'])), 4) for k, c in ((1, c0[0]), (2, c0[1]))]
     tone = t.get('tone', 0.0)
-    if r['sd_ratio'][2] < 0.8 and chroma[1] >= LIMITS['chroma'][1] * 0.5:
-        tone = round(float(np.clip(tone + 0.25 * args.rate, *LIMITS['tone'])), 4)
+    if r['sd_ratio'][2] < 0.8 and chroma[1] >= LIMITS['chroma'][1] * 0.9:
+        tone = round(float(np.clip(tone + 0.1 * args.rate, *LIMITS['tone'])), 4)
     detail = t.get('detail', 1.0)
     diag = r.get('diag', {})
     hi = []

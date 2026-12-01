@@ -65,8 +65,8 @@ function texMat(name, { repeat = [1, 1], color = 0xffffff, normal = 0.6, fallbac
 }
 
 /** Snow ground material; size is the plane's edge length in world units. */
-const SNOW_LIFT = 0x44587e;
-const FUR_LIFT = 0x767c9c;
+const SNOW_LIFT = 0x2e3a50;
+const FUR_LIFT = 0x807a76;
 export function snowGroundMaterial(size = 1600) {
   const map = tex('snow', [size / 24, size / 24]);
   if (!map) return new THREE.MeshLambertMaterial({ color: PAL.snow });
@@ -400,6 +400,11 @@ export function makeSurvivor({ color = PAL.parka, scale = 1, beard = false, legs
   const fur = texMat('fur_trim', { repeat: [2, 1], fallback: PAL.cream });
   const dark = lam(0x2b2b36);
   const legMat = lam(legs);
+  const leather = texMat('leather', { repeat: [4, 1], fallback: 0x894433 });
+  const recruit = variant === 'recruit';
+  const harness = variant === 'chief' || variant === 'red';
+  const bearded = beard || variant === 'red';
+  const mitten = lam({ chief: 0x473035, red: 0x51353a, recruit: 0xd6cccd }[variant] ?? 0x2b2b36);
 
   // Proportions from the reference (scale 1 is the chief): ~2 m tall, legs ~30 %, hood + head ~32 %,
   // parka about a third of the height wide.
@@ -418,13 +423,28 @@ export function makeSurvivor({ color = PAL.parka, scale = 1, beard = false, legs
   torso.add(M(new THREE.CylinderGeometry(0.33, 0.4, 0.8, 12), coat, 0, 0.4, 0));
   torso.add(M(new THREE.CylinderGeometry(0.425, 0.425, 0.13, 12), fur, 0, 0.04, 0));
   torso.add(M(new THREE.BoxGeometry(0.11, 0.66, 0.05), fur, 0, 0.42, 0.36));
-  torso.add(M(new THREE.CylinderGeometry(0.375, 0.385, 0.08, 12), lam(0x3b2b2e), 0, 0.33, 0));
+  torso.add(M(new THREE.CylinderGeometry(0.375, 0.385, 0.08, 12), leather, 0, 0.33, 0));
+  if (harness) {
+    // Cross-chest harness: two tilted open bands read as an X on the chest and on the back.
+    const bandGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.075, 16, 1, true);
+    for (const z of [-0.6, 0.6]) {
+      const b = M(bandGeo, leather, 0, 0.5, 0);
+      b.rotation.z = z;
+      torso.add(b);
+    }
+    const pouch = new THREE.BoxGeometry(0.15, 0.14, 0.09);
+    for (const [x, zz, ry] of [[-0.2, 0.31, -0.55], [0.2, 0.31, 0.55], [0, -0.39, 0]]) {
+      const p = M(pouch, leather, x, 0.27, zz);
+      p.rotation.y = ry;
+      torso.add(p);
+    }
+  }
 
   const mkArm = (x) => {
     const g = G(x, 0.7, 0);
     g.add(M(new THREE.CylinderGeometry(0.125, 0.115, 0.48, 8), sleeve, 0, -0.24, 0));
     g.add(M(new THREE.CylinderGeometry(0.145, 0.145, 0.1, 8), fur, 0, -0.45, 0));
-    g.add(M(new THREE.SphereGeometry(0.115, 8, 6), dark, 0, -0.56, 0));
+    g.add(M(new THREE.SphereGeometry(0.115, 8, 6), mitten, 0, -0.56, 0));
     torso.add(g);
     return g;
   };
@@ -434,13 +454,31 @@ export function makeSurvivor({ color = PAL.parka, scale = 1, beard = false, legs
   const head = G(0, 0.99, 0);
   torso.add(head);
   head.add(M(new THREE.SphereGeometry(0.24, 12, 9), texMat(beard ? 'face_beard' : 'face', { fallback: PAL.skin }), 0, 0, 0.03));
-  head.add(M(new THREE.SphereGeometry(0.34, 12, 9), sleeve, 0, 0.04, -0.08));
-  const ring = M(new THREE.TorusGeometry(0.26, 0.085, 8, 16), fur, 0, 0.02, 0.1);
-  head.add(ring);
-  if (beard) {
-    const b = M(new THREE.SphereGeometry(0.165, 8, 6), fur, 0, -0.125, 0.18);
-    b.scale.set(1.1, 0.8, 0.7);
+  if (recruit) {
+    // Knit cap over the crown and back of the head, and a pale fur collar on the shoulders instead of a hood.
+    const cap = M(new THREE.SphereGeometry(0.275, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), texMat('knit', { repeat: [1, 1], fallback: 0x385689 }), 0, 0.02, -0.01);
+    cap.rotation.x = -0.42;
+    head.add(cap);
+    const collar = M(new THREE.TorusGeometry(0.27, 0.09, 8, 18), fur, 0, -0.26, 0);
+    collar.rotation.x = Math.PI / 2;
+    head.add(collar);
+  } else {
+    head.add(M(new THREE.SphereGeometry(0.34, 12, 9), sleeve, 0, 0.04, -0.08));
+    head.add(M(new THREE.TorusGeometry(0.27, 0.105, 8, 18), fur, 0, 0.02, 0.1));
+  }
+  if (bearded) {
+    const b = M(new THREE.SphereGeometry(0.2, 10, 7), fur, 0, -0.16, 0.2);
+    b.scale.set(1.1, 0.95, 0.8);
     head.add(b);
+    for (const x of [-1, 1]) {
+      const m = M(new THREE.SphereGeometry(0.075, 8, 6), fur, x * 0.07, -0.05, 0.27);
+      m.scale.set(1.5, 0.6, 0.7);
+      m.rotation.z = x * 0.35;
+      head.add(m);
+      const brow = M(new THREE.BoxGeometry(0.1, 0.035, 0.04), lam(0x6b4a3e), x * 0.088, 0.095, 0.235);
+      brow.rotation.z = -x * 0.2;
+      head.add(brow);
+    }
   }
   for (const x of [-0.086, 0.086]) {
     const eye = M(new THREE.SphereGeometry(0.029, 6, 5), dark, x, 0.038, 0.255);
@@ -555,10 +593,10 @@ export function makeBear({ armored = false, scale = 0.8 } = {}) {
   const k = armored ? 1 : 1.12;
   inner.scale.set(scale * k * (armored ? 1.0 : 0.92), scale * k * 1.04, scale * k * (armored ? 0.82 : 0.72));
   let fur;
-  const baked = tex(armored ? 'bear_scales' : 'bear_fur', armored ? [3, 2] : [2, 2]);
+  const baked = tex(armored ? 'bear_scales' : 'bear_fur', [2, 1]);
   if (baked) {
     fur = new THREE.MeshLambertMaterial({ color: 0xffffff, map: baked, emissive: armored ? 0x000000 : FUR_LIFT, emissiveMap: baked });
-    fur.normalMap = tex(armored ? 'bear_scales_n' : 'bear_fur_n', armored ? [3, 2] : [2, 2]);
+    fur.normalMap = tex(armored ? 'bear_scales_n' : 'bear_fur_n', [2, 1]);
     fur.normalScale.set(armored ? 0.7 : 0.3, armored ? 0.7 : 0.3);
   } else if (armored) {
     const t = scaleTexture();
@@ -569,10 +607,12 @@ export function makeBear({ armored = false, scale = 0.8 } = {}) {
     fur = new THREE.MeshLambertMaterial({ color: PAL.bear });
   }
   const dark = lam(0x22222a);
+  // Armoured bear: scales on back and flanks only; legs, head and snout are smooth cool-grey fur.
+  const soft = armored && baked ? texMat('bear_belly', { repeat: [2, 2], fallback: 0x9aa3ba }) : fur;
   const legGeo = new THREE.CylinderGeometry(0.42, 0.36, 1.3, 8).translate(0, -0.65, 0);
 
   const hind = [-0.62, 0.62].map((x) => {
-    const l = M(legGeo, fur, x, 1.3, -1.15);
+    const l = M(legGeo, soft, x, 1.3, -1.15);
     inner.add(l);
     return l;
   });
@@ -586,20 +626,20 @@ export function makeBear({ armored = false, scale = 0.8 } = {}) {
   tilt.add(hump);
   const rump = M(new THREE.SphereGeometry(0.95, 10, 8), fur, 0, 0.42, 0.0);
   tilt.add(rump);
-  const tail = M(new THREE.SphereGeometry(0.2, 6, 5), fur, 0, 0.75, -0.9);
+  const tail = M(new THREE.SphereGeometry(0.2, 6, 5), soft, 0, 0.75, -0.9);
   tilt.add(tail);
 
   const head = G(0, 0.62, 3.0);
   tilt.add(head);
-  const skull = M(new THREE.SphereGeometry(0.54, 14, 10), fur, 0, 0, 0.1);
+  const skull = M(new THREE.SphereGeometry(0.54, 14, 10), soft, 0, 0, 0.1);
   skull.scale.set(0.95, 0.9, 1.15);
   head.add(skull);
-  const snout = M(new THREE.CylinderGeometry(0.21, 0.34, 0.68, 10), fur, 0, -0.14, 0.8);
+  const snout = M(new THREE.CylinderGeometry(0.21, 0.34, 0.68, 10), soft, 0, -0.14, 0.8);
   snout.rotation.x = Math.PI / 2;
   head.add(snout);
   head.add(M(new THREE.SphereGeometry(0.11, 8, 6), dark, 0, -0.1, 1.15));
   for (const x of [-0.36, 0.36]) {
-    head.add(M(new THREE.SphereGeometry(0.12, 8, 6), fur, x, 0.42, -0.02));
+    head.add(M(new THREE.SphereGeometry(0.12, 8, 6), soft, x, 0.42, -0.02));
     const eye = M(new THREE.SphereGeometry(0.05, 6, 5), dark, x * 0.6, 0.14, 0.58);
     eye.castShadow = false;
     head.add(eye);
@@ -623,7 +663,7 @@ export function makeBear({ armored = false, scale = 0.8 } = {}) {
   head.add(jaw);
 
   const front = [-0.64, 0.64].map((x) => {
-    const l = M(legGeo, fur, x, 0.05, 2.25);
+    const l = M(legGeo, soft, x, 0.05, 2.25);
     tilt.add(l);
     return l;
   });
@@ -1060,7 +1100,7 @@ export function makeTrees(spots) {
   // Reference spruces: a tall reddish trunk and four snow-laden tiers.
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.15, 1.6, 6).translate(0, 0.8, 0), lam(0x7a5a60), n);
   const pine = texMat('pine', { fallback: 0xdde5f0 });
-  const tiers = [[1.05, 1.15, 1.0], [0.85, 1.0, 1.65], [0.64, 0.9, 2.25], [0.42, 0.8, 2.8]].map(
+  const tiers = [[0.9, 1.15, 1.0], [0.72, 1.0, 1.65], [0.55, 0.9, 2.25], [0.36, 0.8, 2.8]].map(
     ([r, h, y]) => new THREE.InstancedMesh(new THREE.ConeGeometry(r, h, 9).translate(0, y + h / 2, 0), pine, n),
   );
   const [low, mid, top, tip] = tiers;
@@ -1164,7 +1204,7 @@ export class Chunks {
     // Pink-red palettes are meat, pale ones split wood; the baked map carries the colour.
     const avg = colors.reduce((a, c) => a.add(_c.set(c)), new THREE.Color(0, 0, 0)).multiplyScalar(1 / colors.length);
     const map = tex(avg.g < 0.42 ? 'meat' : 'split_wood');
-    this.mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff, map, emissive: map ? 0x4a3634 : 0x000000, emissiveMap: map }), n);
+    this.mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff, map, emissive: map ? (avg.g < 0.42 ? 0x4a3634 : 0x6a3c26) : 0x000000, emissiveMap: map }), n);
     this.mesh.castShadow = true;
     this.mesh.frustumCulled = false;
     for (let i = 0; i < n; i++) {

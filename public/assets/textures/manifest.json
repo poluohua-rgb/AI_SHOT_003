@@ -369,6 +369,62 @@
    "generator": "tools/assets/bake.py:ice_n",
    "use": "ice ball / frost crust: pale blue with cracks"
   },
+  "knit": {
+   "file": "knit.webp",
+   "size": [
+    256,
+    256
+   ],
+   "role": "albedo",
+   "wrap": "repeat",
+   "colorSpace": "srgb",
+   "alpha": false,
+   "source": "procedural",
+   "generator": "tools/assets/bake.py:knit",
+   "use": "recruit knit cap: cerulean rib knit (u around, v up), 16 ribs per repeat"
+  },
+  "knit_n": {
+   "file": "knit_n.webp",
+   "size": [
+    256,
+    256
+   ],
+   "role": "normal",
+   "wrap": "repeat",
+   "colorSpace": "linear",
+   "alpha": false,
+   "source": "procedural",
+   "generator": "tools/assets/bake.py:knit_n",
+   "use": "recruit knit cap: cerulean rib knit (u around, v up), 16 ribs per repeat"
+  },
+  "leather": {
+   "file": "leather.webp",
+   "size": [
+    256,
+    256
+   ],
+   "role": "albedo",
+   "wrap": "repeat",
+   "colorSpace": "srgb",
+   "alpha": false,
+   "source": "procedural",
+   "generator": "tools/assets/bake.py:leather",
+   "use": "survivor harness straps, belt and pouches: worn brown leather with stitched edges (u along the strap)"
+  },
+  "leather_n": {
+   "file": "leather_n.webp",
+   "size": [
+    256,
+    256
+   ],
+   "role": "normal",
+   "wrap": "repeat",
+   "colorSpace": "linear",
+   "alpha": false,
+   "source": "procedural",
+   "generator": "tools/assets/bake.py:leather_n",
+   "use": "survivor harness straps, belt and pouches: worn brown leather with stitched edges (u along the strap)"
+  },
   "logwall": {
    "file": "logwall.webp",
    "size": [
