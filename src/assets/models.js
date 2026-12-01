@@ -725,7 +725,7 @@ export function makeBear({ armored = false, scale = 0.8 } = {}) {
     const shortLeg = 1 - up * 0.2;
     front[0].scale.set(1 + up * 0.12, shortLeg, 1 + up * 0.1);
     front[1].scale.set(1 + up * 0.12, shortLeg, 1 + up * 0.1);
-    tilt.rotation.x = -up * 1.18 + curl * 0.65 + c * 0.03;
+    tilt.rotation.x = -up * 1.05 + curl * 0.65 + c * 0.03;
     head.rotation.x = up * 0.5 - roar * 0.35 * (1 - lie) - curl * 0.7 + s * 0.05;
     head.rotation.y = Math.sin(walk * 0.5) * 0.12 * amp * (1 - lie);
     jaw.visible = roar > 0.3 && lie < 0.5;

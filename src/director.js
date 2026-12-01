@@ -26,7 +26,7 @@ const ORANGE_R = 9;
 const ORANGE_HIT = 165 * D2R; // where the armoured bear claws the orange fence
 const T = [-1.5, -7.9]; // watchtower
 const B2A = [9.6, -19.0];
-const B1 = [-8.4, -12.8]; // where the white bear is shot
+const B1 = [-7.6, -12.05]; // where the white bear is shot
 const PILE = [-8.5, -15.6]; // where its sticks land
 const B2 = [5.4, -13.2]; // where the armoured bear is fought
 const E = [400, 0]; // end-card set
@@ -39,7 +39,7 @@ const FIGHT_S = 1.55;
 const face = (from, to) => Math.atan2(to[0] - from[0], to[1] - from[1]);
 
 const mainPath = new Path([
-  [0.1, -8.0, -10.8], [0.5, -3.49, -8.11], [0.8, -3.4, -8.2, Math.PI], [2.1, -3.4, -8.2], [2.4, -0.9, -4.5, -0.4], [3.2, -0.9, -4.5],
+  [0.1, -8.0, -10.8], [0.5, -3.49, -8.11], [0.8, -3.4, -8.2, Math.PI], [2.1, -3.4, -8.2], [2.4, -0.5, -4.5, -0.4], [3.2, -0.5, -4.5],
   [3.65, -3.3, -8.3, -0.75], [6.65, -3.3, -8.3], [6.9, -7.0, -6.6],   [7.05, -8.6, -8.2], [7.7, -13.0, -17.5, face([-13, -17.5], RACK)],
   [8.75, -13.0, -17.5], [9.35, -8.4, -8.8], [9.5, -7.7, -7.4], [9.65, -7.2, -6.8], [9.75, -7.0, -6.6], [10.15, -2.2, -5.4, face([-2.2, -5.4], F)], [11.5, -2.2, -5.4],
   [12.3, 0.4, -7.6, Math.PI], [12.55, 0.4, -7.7], [12.95, -4.6, -6.4, face([-4.6, -6.4], B1)], [14.6, -4.6, -6.4], [14.85, -6.6, -6.2], [15.05, -8.3, -7.9],
@@ -80,6 +80,15 @@ const woodKeys = [
 const meatKeys = [[28.9667, 0], [29.1667, 919], [29.5, 1556], [30.4667, 80], [32.9667, 1427]];
 const tempKeys = [[11.6333, -94], [11.6667, -89], [11.8333, -75], [12, -58], [30.9, -58], [31, -44], [31.0667, -33], [31.2667, -4]];
 
+// S13 zoom, 14 frames from f0922. The steps follow the reference MAD: a strong
+// first frame, three more like it, then about half.
+function townEase(raw) {
+  const c = [0, 0.09, 0.19, 0.295, 0.395, 0.45, 0.505, 0.565, 0.605, 0.66, 0.722, 0.788, 0.853, 0.933, 1];
+  const x = Math.min(1, Math.max(0, raw)) * 14;
+  const i = Math.min(13, Math.floor(x));
+  return c[i] * (1 - (x - i)) + c[i + 1] * (x - i);
+}
+
 export class Director {
   constructor(renderer, hud) {
     this.renderer = renderer;
@@ -88,6 +97,27 @@ export class Director {
     scene.background = new THREE.Color(RENDER_BASELINE.background);
     scene.fog = new THREE.Fog(RENDER_BASELINE.fog.color, RENDER_BASELINE.fog.near, RENDER_BASELINE.fog.far);
     this.camera = new THREE.PerspectiveCamera(FOV, 720 / 900, 1, 800);
+    // A thumb over the lens, only while the camera holds the gate (file 286). It is a
+    // child of the camera, so every other shot leaves it hidden and renders unchanged.
+    const thumb = document.createElement('canvas');
+    thumb.width = thumb.height = 256;
+    const tg = thumb.getContext('2d');
+    const grd = tg.createRadialGradient(168, 188, 8, 168, 188, 128);
+    grd.addColorStop(0, 'rgba(226, 164, 142, 0.95)');
+    grd.addColorStop(0.35, 'rgba(210, 146, 124, 0.62)');
+    grd.addColorStop(0.7, 'rgba(196, 132, 112, 0.18)');
+    grd.addColorStop(1, 'rgba(196, 132, 112, 0)');
+    tg.fillStyle = grd;
+    tg.fillRect(0, 0, 256, 256);
+    const thumbMat = new THREE.MeshBasicMaterial({
+      map: new THREE.CanvasTexture(thumb), transparent: true, depthTest: false, depthWrite: false,
+    });
+    this.fgThumb = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 0.82), thumbMat);
+    this.fgThumb.position.set(0.38, -0.46, -1.45);
+    this.fgThumb.renderOrder = 999;
+    this.fgThumb.visible = false;
+    this.camera.add(this.fgThumb);
+    scene.add(this.camera);
     attachSky(renderer, scene);
 
     const hemi = RENDER_BASELINE.hemisphere;
@@ -303,9 +333,10 @@ export class Director {
       : easeName === 'in15' ? Math.pow(raw, 1.35)
       : easeName === 'out2' ? 1 - (1 - raw) * (1 - raw)
       : easeName === 'soft' ? (1 - (1 - raw) * (1 - raw)) * 0.4 + smooth(raw) * 0.6
-      : easeName === 'town' ? ((u) => (u * 0.35 + smooth(u) * 0.65) * 0.82 + raw * 0.18)(Math.min(1, raw * 1.55))
+      : easeName === 'town' ? townEase(raw)
       : easeName === 'start' ? (1 - (1 - raw) * (1 - raw)) * 0.45 + smooth(raw) * 0.55
-      : easeName === 'whip' ? raw * 0.62 + smooth(raw) * 0.38
+      : easeName === 'in12' ? Math.pow(raw, 1.3)
+      : easeName === 'whip' ? raw * 0.4 + smooth(raw) * 0.6
       : easeName === 'out' ? easeOut(raw)
       : smooth(raw);
     const p = [0, 1, 2, 3, 4, 5].map((k) => lerp(a[k], b[k], shaped));
@@ -355,6 +386,7 @@ export class Director {
     this.time = time;
     const { hud, glow, puff } = this;
     this.setCamera(t);
+    this.fgThumb.visible = t >= 8.75 && t < 9.72;
     glow.begin();
     puff.begin();
     this.fx.begin(this.camera);
@@ -373,7 +405,12 @@ export class Director {
     const campOn = !covered && !endCard;
     const grow = smooth(ramp(t, 11.6, 11.95));
     this.patchBlue.visible = campOn;
-    this.patchBlue.position.set(F[0], 0.02, lerp(F[1], -0.3, grow));
+    // File 75: the chief's mark is already on the gap, and the campfire mesh was
+    // sitting under his feet. Slide only the campfire south for that close-up.
+    // The furnace, which replaces it, stays on F.
+    const fireNear = smooth(ramp(t, 2.1, 2.35)) * (1 - smooth(ramp(t, 3.5, 3.85)));
+    const fireZ = F[1] + fireNear * 1.7;
+    this.patchBlue.position.set(F[0], 0.02, lerp(fireZ, -0.3, grow));
     this.patchBlue.scale.setScalar(lerp(5.3, 12.2, grow));
     this.blueFence.update({
       hidden: !campOn,
@@ -382,6 +419,7 @@ export class Director {
 
     const fireLevel = t < 10.1 ? 1 : t < 11.3 ? lerp(1, 0.25, ramp(t, 11, 11.3)) + 0.25 * Math.sin(osc * 20) * ramp(t, 10.2, 10.4) : 0;
     this.fireBlue.visible = campOn && t < 11.3;
+    this.fireBlue.position.set(F[0], 0, fireZ);
     this.fireBlue.animate(osc, fireLevel);
     if (this.fireBlue.userData.flames) this.fireBlue.userData.flames.visible = false;
     if (this.fireBlue.visible) this.fx.pit(F[0], F[1], Math.max(0.15, fireLevel), osc, 0.35);
@@ -400,6 +438,7 @@ export class Director {
       if (c.userData.winMat) c.userData.winMat.color.setHex(0xffd98a);
     });
     this.glowBlue.visible = campOn;
+    this.glowBlue.position.set(F[0], 0.05, fireZ);
     const gb = t < 11.3 ? 4.6 * (0.6 + 0.4 * fireLevel) : t < 11.55 ? 4 : 4.2;
     this.glowBlue.scale.setScalar(gb * (1 + 0.04 * Math.sin(osc * 13)));
     this.glowBlue.material.opacity = t < 11.55 ? 0.16 : 0.1;
@@ -411,14 +450,14 @@ export class Director {
     this.lightBlue.intensity = campOn ? (t < 11.55 ? (byFire ? 0.7 : 3.2) * Math.max(fireLevel, 0.35) : (barrelFill ? 10 : 8) * Math.max(furnaceIn, f2 ? 1 : 0)) : 0;
     this.lightBlue.position.y = t < 11.55 ? 1.3 : barrelFill ? 1.6 : 2.5;
     this.lightBlue.position.x = F[0] + (barrelFill ? 0.35 : 0);
-    this.lightBlue.position.z = F[1] + (barrelFill ? 0.7 : 0);
+    this.lightBlue.position.z = (barrelFill ? F[1] + 0.7 : fireZ);
     this.lightBlue.color.setHex(0xff9440);
     const mouth = this.furnace.userData.melt?.material;
     const mouthCore = this.furnace.userData.melt2?.material;
     if (mouth) mouth.color.setHex(0xff5c12);
     if (mouthCore) mouthCore.color.setHex(0xff9a28);
     if (campOn) {
-      if (t < 11.3) glow.add(F[0], 0.8, F[1], 3.4 * fireLevel + 0.6, 0xff8a2a, 0.75);
+      if (t < 11.3) glow.add(F[0], 0.8, fireZ, 3.4 * fireLevel + 0.6, 0xff8a2a, 0.75);
       else if (t < 11.55) glow.add(F[0], 0.5, F[1], 3.2, 0xff8a2a, 0.8);
       else if (!f2) {
         const my = 2.58 * this.furnace.scale.y + 0.2;
@@ -575,6 +614,9 @@ export class Director {
     this.bear1.position.set(b1.x, 0, b1.z);
     this.bear1.rotation.y = bear1Path.heading(t, 0.18);
     this.bear1.pose({ walk: b1.dist * 1.5 + osc * 2 * rear1, amp: clamp(b1.moving / 3) + rear1 * 0.5, rear: rear1, roar: Math.max(rear1, charge) });
+    // Frame 420 is this rear. The standing fight size stays; only this pulse comes down.
+    const rearFit = smooth(ramp(t, 13.78, 13.95)) * (1 - smooth(ramp(t, 14.12, 14.28)));
+    this.bear1.scale.setScalar(1 - 0.14 * rearFit);
 
     const b2On = t >= 16.3 && !covered && !endCard;
     const b2 = bear2Path.at(t);
@@ -594,6 +636,9 @@ export class Director {
       lie: dead2,
       curl,
     });
+    // File 737 is the standing bear, before the rear at 24.55. Taller only while he stands there.
+    const standTall = smooth(ramp(t, 24.22, 24.46)) * (1 - smooth(ramp(t, 24.55, 24.75)));
+    this.bear2.scale.set(1, 1 + 0.6 * standTall, 1);
     const fur2 = this.bear2.userData.fur;
     fur2.emissive.setRGB(deathFlash * 2, deathFlash * 1.5, deathFlash * 0.4);
     fur2.emissiveIntensity = deathFlash > 0.15 ? 3 : 1;

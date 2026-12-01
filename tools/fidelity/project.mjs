@@ -20,11 +20,14 @@ function shaped(raw, name) {
   if (name === 'out2') return 1 - (1 - raw) * (1 - raw);
   if (name === 'soft') return (1 - (1 - raw) * (1 - raw)) * 0.4 + smooth(raw) * 0.6;
   if (name === 'town') {
-    const u = Math.min(1, raw * 1.55);
-    return (u * 0.35 + smooth(u) * 0.65) * 0.82 + raw * 0.18;
+    const c = [0, 0.09, 0.19, 0.295, 0.395, 0.45, 0.505, 0.565, 0.605, 0.66, 0.722, 0.788, 0.853, 0.933, 1];
+    const x = Math.min(1, Math.max(0, raw)) * 14;
+    const i = Math.min(13, Math.floor(x));
+    return c[i] * (1 - (x - i)) + c[i + 1] * (x - i);
   }
   if (name === 'start') return (1 - (1 - raw) * (1 - raw)) * 0.45 + smooth(raw) * 0.55;
-  if (name === 'whip') return raw * 0.62 + smooth(raw) * 0.38;
+  if (name === 'in12') return Math.pow(raw, 1.3);
+  if (name === 'whip') return raw * 0.4 + smooth(raw) * 0.6;
   if (name === 'out') return easeOut(raw);
   return smooth(raw);
 }
@@ -122,7 +125,10 @@ const BEAR1_S = Number((src.match(/const BEAR1_S = ([0-9.]+)/) || [])[1]);
 const BEAR2_S = Number((src.match(/const BEAR2_S = ([0-9.]+)/) || [])[1]);
 const FIGHT_S = Number((src.match(/const FIGHT_S = ([0-9.]+)/) || [])[1]);
 function sizeK(id, t) {
-  if (id === 'bear1') return BEAR1_S / 1.02;
+  if (id === 'bear1') {
+    const rearFit = smooth(ramp(t, 13.78, 13.95)) * (1 - smooth(ramp(t, 14.12, 14.28)));
+    return (BEAR1_S / 1.02) * (1 - 0.14 * rearFit);
+  }
   if (id === 'bear2') return BEAR2_S / 1.25;
   if (id === 'main' || id === 'h1' || id === 'h2') {
     const up = smooth(ramp(t, 12.15, 12.4)) * (1 - smooth(ramp(t, 15.85, 16.25)));
@@ -147,7 +153,7 @@ const CHECKS = [
   { shot: 'S1', file: 31, id: 'main', ref: [60, 75, null, 18] },
   { shot: 'S1', file: 39, id: 'bear1', ref: [null, null, null, 28], reared: true },
   { shot: 'S2', file: 75, id: 'main', ref: [56, 60, null, 17] },
-  { shot: 'S4', file: 221, id: 'redcamp', ref: [16, 73, null, null] },
+  { shot: 'S4', file: 221, id: 'arc', ref: [58, 80, null, null] },
   { shot: 'S4', file: 221, id: 'bear1', ref: [50, 22, null, null] },
   { shot: 'S4', file: 221, id: 'rack', ref: [14, 58, null, null] },
   { shot: 'S4', file: 221, id: 'fire', ref: [17, 75, null, null] },
@@ -174,7 +180,24 @@ const paths = {
   bear1: world.bear1Path, bear2: world.bear2Path,
 };
 
+function visibleArc() {
+  // Posts of the red palisade that actually fall in the lower frame. The ring's
+  // bounding box was mostly off screen and reported the camp twenty percent off.
+  const pts = [];
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    const p = project(world.RC[0] + Math.cos(a) * world.RED_R, 0.8, world.RC[1] + Math.sin(a) * world.RED_R);
+    if (p[0] > 0 && p[0] < 100 && p[1] > 55 && p[1] < 100) pts.push(p);
+  }
+  if (pts.length < 2) return { cx: null, cy: null };
+  return {
+    cx: round(pts.reduce((s, p) => s + p[0], 0) / pts.length),
+    cy: round(pts.reduce((s, p) => s + p[1], 0) / pts.length),
+  };
+}
+
 function place(id, t, reared) {
+  if (id === 'arc') return visibleArc();
   if (id === 'redcamp') return ring(world.RC[0], world.RC[1], world.RED_R);
   if (id === 'bluecamp') return ring(0, 0, world.BLUE_R);
   if (id === 'rack' || id === 'fire') {
@@ -194,6 +217,16 @@ function place(id, t, reared) {
     box.h = round(box.h * k);
     box.cy = round(box.cy - dh / 2);
     if (box.w) box.w = round(box.w * k);
+  }
+  // The standing return bear grows in height only. A uniform scale would blow his length past the reference.
+  if (id === 'bear2' && box.h) {
+    const stand = smooth(ramp(t, 24.22, 24.46)) * (1 - smooth(ramp(t, 24.55, 24.75)));
+    const hk = 1 + 0.6 * stand;
+    if (hk !== 1) {
+      const dh = box.h * (hk - 1);
+      box.h = round(box.h * hk);
+      box.cy = round(box.cy - dh / 2);
+    }
   }
   return box;
 }
