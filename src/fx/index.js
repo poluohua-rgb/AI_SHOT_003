@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { glowTexture, radialTex } from '../assets/models.js';
 import { hash } from '../util.js';
 
+export { EffectField, timberOutline, iceShieldMaterial } from './field.js';
+
 /** Fixed pool of camera-facing sprites that is refilled every frame. */
 export class SpritePool {
   constructor(scene, n, { additive = true, texture = glowTexture(), depthTest = true } = {}) {
@@ -61,7 +63,7 @@ export function puffTexture() {
 
 /** Sparse wind-blown snow, a pure function of time. */
 export class Snowfall {
-  constructor(scene, n = 140) {
+  constructor(scene, n = 420) {
     this.n = n;
     this.pos = new Float32Array(n * 3);
     const geo = new THREE.BufferGeometry();
@@ -89,7 +91,8 @@ export class Snowfall {
       p[i * 3 + 1] = y;
       p[i * 3 + 2] = cz - span / 2 + z;
     }
-    this.points.material.size = span * 0.006;
+    this.points.material.size = span * 0.0035;
+    this.points.material.opacity = 0.75;
     this.points.geometry.attributes.position.needsUpdate = true;
   }
 }

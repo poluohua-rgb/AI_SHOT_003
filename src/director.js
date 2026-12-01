@@ -4,7 +4,7 @@ import {
   makeFurnace, makeFurnace2, makeBigFurnace, makeCabin, makeTower, makeHologram, makeRack, makeTrees,
   makeTownWall, Chunks, canvasTex, snowGroundMaterial, trenchMaterial,
 } from './assets/index.js';
-import { SpritePool, Snowfall, puffTexture } from './fx/index.js';
+import { SpritePool, Snowfall, puffTexture, EffectField, timberOutline, iceShieldMaterial } from './fx/index.js';
 import { clamp, lerp, ramp, pulse, kf, hash, smooth, linear, easeOut, easeIn, backOut, Path } from './util.js';
 import { CAMERA_KEYS, FOV } from './camera-keys.js';
 import { attachSky, RENDER_BASELINE } from './render/pipeline.js';
@@ -178,6 +178,7 @@ export class Director {
     holoSrc2.setLevel(2);
     this.holo2 = add(makeHologram(holoSrc2), T[0], T[1]);
     this.holo2.scale.setScalar(0.86);
+    this.towerOutline = timberOutline(this.tower);
 
     /* red camp */
     this.fireRed = add(makeCampfire(), RF[0], RF[1]);
@@ -207,10 +208,7 @@ export class Director {
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(1.5, 14, 10), this.bear2.userData.fur);
     this.ball.castShadow = true;
     scene.add(this.ball);
-    this.shield = new THREE.Mesh(
-      new THREE.SphereGeometry(2.15, 20, 14),
-      new THREE.MeshBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }),
-    );
+    this.shield = new THREE.Mesh(new THREE.SphereGeometry(2.15, 28, 18), iceShieldMaterial());
     this.shield.renderOrder = 4;
     scene.add(this.shield);
 
@@ -276,8 +274,9 @@ export class Director {
     scene.add(this.sticks.mesh, this.meat.mesh);
 
     this.glow = new SpritePool(scene, 300, { additive: true });
-    this.puff = new SpritePool(scene, 360, { additive: false, texture: puffTexture() });
+    this.puff = new SpritePool(scene, 160, { additive: false, texture: puffTexture() });
     this.snow = new Snowfall(scene);
+    this.fx = new EffectField(scene);
 
     this._v = new THREE.Vector3();
     this.camTarget = new THREE.Vector3();
@@ -358,6 +357,7 @@ export class Director {
     this.setCamera(t);
     glow.begin();
     puff.begin();
+    this.fx.begin(this.camera);
     hud.begin();
     const P = (x, y, z) => this.project(x, y, z);
 
@@ -383,6 +383,8 @@ export class Director {
     const fireLevel = t < 10.1 ? 1 : t < 11.3 ? lerp(1, 0.25, ramp(t, 11, 11.3)) + 0.25 * Math.sin(osc * 20) * ramp(t, 10.2, 10.4) : 0;
     this.fireBlue.visible = campOn && t < 11.3;
     this.fireBlue.animate(osc, fireLevel);
+    if (this.fireBlue.userData.flames) this.fireBlue.userData.flames.visible = false;
+    if (this.fireBlue.visible) this.fx.pit(F[0], F[1], Math.max(0.15, fireLevel), osc, 0.35);
     this.firePit.visible = campOn && t >= 11.3 && t < 11.55;
     const furnaceIn = backOut(ramp(t, 11.52, 11.7));
     const f2 = t >= 30.53;
@@ -422,33 +424,17 @@ export class Director {
         const my = 2.58 * this.furnace.scale.y + 0.2;
         // The hearth arches are open now, so the chamber mesh is the fire. Sprites in the gaps
         // tinted the stones pink and bloomed the chamber out to cream.
-        for (let i = 0; i < 6; i++) {
-          const ph = (osc * (0.7 + hash(i) * 0.6) + hash(i * 3)) % 1;
-          glow.add(F[0] + (hash(i * 7) - 0.5) * 0.45, my + ph * 0.8, F[1] + (hash(i * 9) - 0.5) * 0.35, 0.1, 0xff5a10, (1 - ph) * 0.35);
-        }
+        this.fx.pit(F[0], F[1], 0.9, osc, my * 0.72);
       } else glow.add(F[0], 1.2, F[1], 7, 0xff3a22, 0.55);
-      // furnace arrival burst
-      const burst = pulse(t, 11.5, 11.88, 0.05, 0.25);
-      if (burst > 0) {
-        for (let i = 0; i < 14; i++) {
-          const a = (i / 14) * Math.PI * 2;
-          const r = 1.2 + ramp(t, 11.5, 11.85) * 2.2;
-          glow.add(F[0] + Math.cos(a) * r, 0.6 + hash(i) * 0.8, F[1] + Math.sin(a) * r * 0.8, 2.4, i % 2 ? 0xffa030 : 0xffd060, burst * 0.85);
-        }
-      }
-      // frost burst while the camp upgrades
-      const frostB = pulse(t, 11.72, 12.42, 0.08, 0.45);
+      // The arrival reads as a split ring, then a low bank of frost on the snow.
+      if (t >= 11.66 && t < 11.94) this.fx.shockwave(F[0], F[1], (t - 11.66) / 0.28);
+      const frostB = pulse(t, 11.78, 12.15, 0.06, 0.28);
       if (frostB > 0) {
-        const k = ramp(t, 11.72, 12.4);
-        for (let i = 0; i < 46; i++) {
+        const k = ramp(t, 11.78, 12.05);
+        for (let i = 0; i < 8; i++) {
           const a = hash(i * 1.9) * Math.PI * 2;
-          const r = 2.5 + hash(i * 4.3) * 7.5;
-          puff.add(Math.cos(a) * r, 0.8 + hash(i * 3) * 1.2 + k * 1.5, Math.sin(a) * r * 0.95 - 0.5, 3.4 + k * 3, 0xffffff, frostB * (0.5 + 0.3 * hash(i)));
-        }
-        for (let i = 0; i < 22; i++) {
-          const a = hash(i * 2.7 + 5) * Math.PI * 2;
-          const r = 3 + hash(i * 6.1) * 6.5;
-          glow.add(Math.cos(a) * r, 0.7, Math.sin(a) * r - 0.5, 1.4, 0xdadce7, frostB * 0.55, 0.7);
+          const r = 3.4 + hash(i * 4.3) * 5.6;
+          this.fx.frost(Math.cos(a) * r, 0.45, Math.sin(a) * r * 0.85, 1.6 + k * 0.8, 0.32);
         }
       }
     }
@@ -460,7 +446,8 @@ export class Director {
     this.tower.scale.setScalar(0.86 * (towerUp ? lerp(0.9, 1, backOut(ramp(t, 19.95, 20.2))) : 1));
     this.lightTower.intensity = this.tower.visible ? 18 : 0;
     this.holo1.visible = campOn && t >= 18.76 && t < 19.95;
-    this.holo2.visible = campOn && t >= 26.4 && t < 27.46;
+    this.holo2.visible = false;
+    this.towerOutline.visible = campOn && t >= 26.4 && t < 27.55;
     for (const [t0, lv] of [[19.85, 1], [27.36, 2]]) {
       const fl = pulse(t, t0 - 0.03, t0 + 0.3, 0.03, 0.25);
       if (fl > 0 && campOn) {
@@ -471,7 +458,7 @@ export class Director {
 
     /* ------------------------------------------------ red camp -------- */
     const redOn = t < 11.65;
-    const fireR = ramp(t, 4.1333, 4.4333);
+    const fireR = ramp(t, 4.05, 4.28);
     const burnR = ramp(t, 4.4667, 4.7333);
     const vanR = ramp(t, 4.7, 5.45);
     this.redFence.update({ hidden: !redOn || t >= 5.5, open: [1 - smooth(ramp(t, 0.55, 0.9))], burn: burnR, burnAt: 1.05, vanish: vanR });
@@ -480,6 +467,8 @@ export class Director {
     this.fireRed.visible = redOn;
     const redFire = t < 9 ? 1 : 0.3;
     this.fireRed.animate(osc + 3, redFire);
+    if (this.fireRed.userData.flames) this.fireRed.userData.flames.visible = false;
+    if (redOn) this.fx.pit(RF[0], RF[1], redFire, osc + 2, 0.32);
     this.glowRed.visible = redOn;
     this.glowRed.scale.setScalar(4.4 * (1 + 0.04 * Math.sin(osc * 11)));
     this.glowRed.material.opacity = 0.16 * redFire;
@@ -494,12 +483,12 @@ export class Director {
 
     /* ------------------------------------------------ orange camp ----- */
     const orangeOn = t > 16.3 && t < 30.78;
-    const fireO = ramp(t, 21.2, 21.7333);
+    const fireO = ramp(t, 21.05, 21.42);
     const burnO = ramp(t, 21.8, 22.1333);
     const vanO = ramp(t, 22.15, 22.95);
     const frozen = smooth(ramp(t, 23.5333, 23.7333));
     this.orangeFence.update({ hidden: !orangeOn || t >= 23.0, burn: burnO, burnAt: ORANGE_HIT, vanish: vanO });
-    if (fireO > 0 && t < 22.8) this.fenceFire(this.orangeFence, fireO, vanO, t);
+    if (fireO > 0 && t < 23) this.fenceFire(this.orangeFence, fireO, vanO, t);
     this.patchOrange.visible = orangeOn && frozen < 1;
     this.patchOrange.scale.setScalar(ORANGE_R + 1.4);
     this.patchOrange.material.opacity = 1 - frozen;
@@ -511,6 +500,7 @@ export class Director {
     fb.position.x = smashed * 0.9;
     fb.position.y = 0.5 + smashed * 0.35;
     this.furnaceO.userData.melt.visible = this.furnaceO.userData.melt2.visible = smashed < 0.5;
+    if (orangeOn && smashed > 0 && smashed < 1) this.fx.smash(O[0], O[1], smashed);
     const warm = (1 - smashed) * (1 - frozen);
     this.glowOrange.visible = orangeOn && warm > 0.01;
     this.glowOrange.scale.setScalar(10.5);
@@ -622,10 +612,19 @@ export class Director {
       this.ball.scale.setScalar(0.4 + 0.6 * k);
       this.ball.rotation.set(osc * 0.6, osc * 0.4, 0);
       this.shield.position.copy(this.ball.position);
-      this.shield.scale.setScalar(k * 3.3 * (1 + 0.03 * Math.sin(osc * 9)));
-      this.shield.material.opacity = 0.22 + 0.06 * Math.sin(osc * 7);
-      glow.add(B2[0], 2.2, B2[1] + 1.2, 1.8, 0xffd890, 0.8);
-      glow.add(B2[0], 1.7, B2[1], 6.5, 0xffffff, 0.2);
+      this.shield.scale.setScalar(0.95 + k * 0.5);
+      this.shield.material.uniforms.uOp.value = 0.85 + 0.12 * Math.sin(osc * 7);
+      glow.add(B2[0], 2.2, B2[1] + 1.2, 1.1, 0xffd890, 0.55);
+      for (let i = 0; i < 7; i++) {
+        const ph = (osc * 2.4 + i / 7) % 1;
+        if (ph > 0.4) continue;
+        const a = hash(i * 4 + Math.floor(osc * 2)) * Math.PI * 2;
+        const b = (hash(i * 9) - 0.35) * 1.1;
+        const dir = [Math.cos(a) * Math.cos(b), 0.25 + Math.sin(b), Math.sin(a) * Math.cos(b)];
+        const p = [B2[0] + dir[0] * 2.6, 1.7 + dir[1] * 1.1, B2[1] + dir[2] * 2.6];
+        const q = p.map((v, n) => v + dir[n] * (0.45 + ph * 2.2));
+        glow.line(p, q, 4, 0.14, i % 2 ? 0xfff4ea : 0xff9ec0, (1 - ph * 2.2) * 0.95, 0.4);
+      }
     }
 
     /* ------------------------------------------------ gunfire --------- */
@@ -639,8 +638,14 @@ export class Director {
         const a = [lerp(from[0], to[0] + jx, u0), lerp(from[1], to[1] + jy, u0), lerp(from[2], to[2], u0)];
         const u1 = Math.min(1, u0 + 0.25);
         const b = [lerp(from[0], to[0] + jx, u1), lerp(from[1], to[1] + jy, u1), lerp(from[2], to[2], u1)];
-        glow.line(a, b, 6, 0.5, col, 0.9, 0.6);
-        if (ph < 0.18) glow.add(from[0], from[1], from[2], 2.0, 0xffe08a, 0.9);
+        glow.line(a, b, 5, 0.22, col, 0.7, 0.45);
+        if (ph < 0.3) {
+          const dx = to[0] - from[0];
+          const dy = to[1] - from[1];
+          const dz = to[2] - from[2];
+          const len = Math.hypot(dx, dy, dz) || 1;
+          this.fx.muzzle(from, [from[0] + dx / len * 1.45, from[1] + dy / len * 1.45, from[2] + dz / len * 1.45], 1 - ph / 0.3);
+        }
       }
       if (ph > 0.4 && ph < 0.75) {
         const jx = (hash(n * 3.3 + seed) - 0.5) * 1.6;
@@ -687,8 +692,7 @@ export class Director {
       const u = ramp(t, 4, 4.1333);
       const head = from.map((v, k) => lerp(v, to[k], u));
       const tail = from.map((v, k) => lerp(v, to[k], Math.max(0, u - 0.45)));
-      glow.line(tail, head, 16, 0.42, 0xfff5d0, 0.95, 0.35);
-      puff.line(tail, head, 8, 0.36, 0xff7a28, 0.8, 0.4);
+      this.fx.beam(tail, head, 1, 0.45, 0.35);
       if (u > 0.92) glow.add(to[0], to[1], to[2], 2.2, 0xfff5d0, 1 - ramp(t, 4.1333, 4.16));
     }
     // tower bolts
@@ -710,9 +714,8 @@ export class Director {
     }
     if (t >= 20.83 && t < 21.12) {
       const fade = 1 - ramp(t, 21.02, 21.12);
-      glow.line([b2.x - 16, 2.2, b2.z + 1.8], [b2.x - 0.5, 1.8, b2.z], 22, 0.55, 0xfff6d0, fade, 0.25);
-      puff.line([b2.x - 16, 2, b2.z + 1.8], [b2.x - 0.5, 1.6, b2.z], 16, 0.7, 0xff7430, fade * 0.85, 0.35);
-      glow.add(b2.x, 1.8, b2.z, 4.2, 0xfff6d0, fade);
+      this.fx.beam([b2.x - 16, 2.2, b2.z + 1.8], [b2.x - 0.5, 1.8, b2.z], fade, 1.15, 1);
+      glow.add(b2.x, 1.8, b2.z, 2.4, 0xfff6d0, fade * 0.7);
     }
 
     /* ------------------------------------------------ debris ---------- */
@@ -752,19 +755,22 @@ export class Director {
     this.glowTown.material.opacity = 0.5;
     this.trees.visible = !endCard;
     if (townOn) {
-      const rise = smooth(ramp(t, 30.8, 31.25));
-      const k = ramp(t, 31.2, 32.2);
-      const clear = rise * (1 - smooth(k));
-      for (let i = 0; i < 70; i++) {
-        const a = hash(i * 1.9) * Math.PI * 2;
-        const r = Math.sqrt(hash(i * 4.3)) * 22;
-        const o = clear * (0.4 + 0.35 * hash(i * 3));
-        puff.add(Math.cos(a) * r, 0.6 + hash(i) * 0.8, Math.sin(a) * r, 3.2 + rise * 2.4, 0xe8eef6, o);
+      const cabinK = smooth(ramp(t, 30.87, 31.12));
+      const wallK = smooth(ramp(t, 31.18, 31.5));
+      const fade = 1 - smooth(ramp(t, 31.75, 32.35));
+      if (cabinK > 0.02 && fade > 0.02) {
+        for (let i = 0; i < 28; i++) {
+          const a = hash(i * 1.7) * Math.PI * 2;
+          const r = hash(i * 3.3) * 14;
+          this.fx.frost(Math.cos(a) * r, 1.5, Math.sin(a) * r * 0.85, (11 + hash(i) * 6) * Math.max(cabinK, 0.55) * fade, 0.55);
+        }
       }
-      for (let i = 0; i < 24; i++) {
-        const a = hash(i * 2.7 + 5) * Math.PI * 2;
-        const r = 4 + hash(i * 6.1) * 16;
-        glow.add(Math.cos(a) * r, 1.2, Math.sin(a) * r, 1.6, 0xdde6f2, clear * 0.45, 1.2);
+      if (wallK > 0.02 && fade > 0.02) {
+        for (let i = 0; i < 32; i++) {
+          const a = (i / 32) * Math.PI * 2;
+          const r = 15 + hash(i * 2.2) * 7;
+          this.fx.frost(Math.cos(a) * r, 1.6, Math.sin(a) * r, (11 + hash(i) * 6) * Math.max(wallK, 0.2) * fade, 0.48);
+        }
       }
     }
     // quick dust when the camp becomes the town
@@ -817,27 +823,19 @@ export class Director {
     /* ------------------------------------------------ snow + hud ------ */
     this.snow.update(osc, this.camTarget.x, this.camTarget.z, Math.max(24, this.camDist * 0.75));
     this.updateHud(t, { ms, hs, b1, b2, balled });
+    this.fx.end();
     glow.end();
     puff.end();
     hud.end_();
   }
 
   fenceFire(fence, front, vanish, t) {
-    const osc = this.osc;
-    const { glow, puff } = this;
     const posts = fence.fire(front);
-    const step = Math.max(1, Math.ceil(posts.length / 42));
     posts.forEach(([x, z, flame, charred, r], i) => {
-      if (i % step !== 0) return;
-      if (flame > 0.02) {
-        const fl = 0.85 + 0.25 * Math.sin(osc * 30 + r * 20);
-        puff.add(x, 0.9, z, 1.1, 0xbd4137, 0.95 * flame, 2.6 * fl);
-        puff.add(x, 1.7 + r * 0.3, z, 0.7 * fl, 0xfae084, 0.85 * flame, 3.4 * fl);
-        glow.add(x, 1.6 + r * 0.4, z, 0.8 * fl, 0xfff5d0, 0.4 * flame, 2.2 * fl);
-      }
-      // dark smoke over the charred stretch
-      const sm = charred * (1 - vanish);
-      if (sm > 0.02 && i % 2 === 0) puff.add(x + (r - 0.5) * 1.4, 0.9 + r * 0.9 + charred * 0.5, z + (r - 0.5), 2.4 + r * 1.3, 0x12111a, sm * 0.55);
+      if (flame > 0.06) this.fx.flame(x, z, flame, r, t);
+      if (charred > 0.35 && vanish < 0.92) this.fx.spike(x, z, charred * (1 - vanish * 0.8), r, Math.atan2(z - fence.cz, x - fence.cx));
+      if ((flame > 0.45 || charred > 0.2) && vanish < 0.75 && i % 2 === 0) this.fx.smoke(x, z, Math.max(flame * 0.55, charred) * (1 - vanish * 0.3), r, t);
+      if (vanish > 0.35 && charred > 0.25 && i % 3 === 0) this.fx.mist(x, z, vanish * (1 - vanish * 0.4), r);
     });
   }
 
@@ -888,9 +886,10 @@ export class Director {
     const tau = t - t0;
     const top = [F[0], 2.15, F[1]];
     this.meat.update((i) => {
-      const leave = 29.67 + (i / 90) * 0.47;
+      if (i >= 42) return null;
+      const leave = 29.67 + (i / 42) * 0.5;
       const a = hash(i * 1.7) * Math.PI * 2;
-      const rr = 0.3 + Math.sqrt(hash(i * 3.1)) * 2.2;
+      const rr = 0.12 + hash(i * 3.1) * 0.5;
       const rise = easeOut(clamp(tau / 0.4));
       const hx = b2.x + Math.cos(a) * rr * 0.9;
       const hy = 1.0 + rise * (0.8 + hash(i * 6.6) * 2.6) + Math.sin(osc * 3 + i) * 0.12;
@@ -899,11 +898,11 @@ export class Director {
       if (u >= 1) return null;
       const e = easeIn(u) * 0.6 + u * 0.4;
       const midx = lerp(hx, top[0], 0.42);
-      const midy = Math.max(hy, 1.2) + 3.6;
+      const midy = Math.max(hy, 1.05) + 1.65;
       const x = (1 - e) * (1 - e) * hx + 2 * e * (1 - e) * midx + e * e * top[0];
       const y = (1 - e) * (1 - e) * hy + 2 * e * (1 - e) * midy + e * e * top[1];
       const z = (1 - e) * (1 - e) * hz + 2 * e * (1 - e) * lerp(hz, top[2], 0.5) + e * e * top[2];
-      const s = clamp(tau / 0.1) * (1 - u * 0.4);
+      const s = clamp(tau / 0.1) * (1 - u * 0.3) * 0.7;
       return [x, y, z, hash(i * 2.2) * 6 + osc * 2, hash(i * 4.4) * 6 + osc * 1.5, hash(i * 8.1) * 6, s];
     });
   }
