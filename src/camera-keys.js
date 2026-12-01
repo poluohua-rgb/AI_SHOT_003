@@ -51,9 +51,9 @@ export const CAMERA_KEYS = [
   // S10 ease-in back to the tower f0543–f0558 (late peak), hold to f0625
   k(543, P.orangeFar), k(558, P.tower, 'in15'), k(625, P.tower),
   // S11 whip with the beam, zoom through the burn, follow the bear out
-  k(626, P.tower), k(636, P.orange, 'linear'),
+  k(626, P.tower), k(634, P.orange, 'whip'),
   // The burn zoom is fast from the first frame, then the bear is followed out from f0705.
-  k(650, P.orange), k(658, [17.9, -23.3, 32.6, 40, 0]), k(675, P.orangeIn, 'linear'),
+  k(650, P.orange), k(654, [17.92, -23.5, 33.2, 40, 0], 'linear'), k(675, P.orangeIn, 'linear'),
   k(705, P.orangeIn), k(721, [14.6, -20.4, 28, 38, 0]),
   // By file 0731 the blue camp is in the lower left and the bear is smaller, higher up.
   k(727, [8.2, -16.4, 26, 36, 0]), k(730, [6.4, -16.4, 32, 43, 0]), k(739, P.boss), k(922, P.boss),
