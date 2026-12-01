@@ -223,9 +223,8 @@ export class Hud {
   /** End card + transitions. t is absolute time. */
   setEnd(t) {
     // whiteout flash between the town and the end card
-    const w = Math.min(ramp(t, 32.96, 33.0), 1 - ramp(t, 33.2, 33.62));
+    const w = t < 33 ? 0 : t < 33.133 ? 1 : 1 - ramp(t, 33.133, 33.533);
     this.white.style.opacity = clamp(w);
-    this.white.style.backgroundPosition = `${(t - 33) * -900}px ${(t - 33) * 500}px`;
     const frost = Math.min(ramp(t, 33.0, 33.1), 1 - ramp(t, 34.3, 35.2));
     this.frost.style.opacity = t < 33.0 ? 0 : clamp(frost);
     this.end.style.display = t > 33.6 ? '' : 'none';

@@ -185,7 +185,7 @@ export class Director {
     scene.add(this.ball);
     this.shield = new THREE.Mesh(
       new THREE.SphereGeometry(2.15, 20, 14),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }),
     );
     this.shield.renderOrder = 4;
     scene.add(this.shield);
@@ -279,6 +279,8 @@ export class Director {
       : easeName === 'linear' ? raw
       : easeName === 'in' ? easeIn(raw)
       : easeName === 'in2' ? raw * raw
+      : easeName === 'in15' ? Math.pow(raw, 1.35)
+      : easeName === 'out2' ? 1 - (1 - raw) * (1 - raw)
       : easeName === 'out' ? easeOut(raw)
       : smooth(raw);
     const p = [0, 1, 2, 3, 4, 5].map((k) => lerp(a[k], b[k], shaped));
@@ -334,7 +336,10 @@ export class Director {
     const P = (x, y, z) => this.project(x, y, z);
 
     const endCard = t >= 33.0;
-    const townOn = t >= 31.02 && !endCard;
+    const domeOn = t >= 30.7333 && !endCard;
+    const cabinsOn = t >= 30.8667 && !endCard;
+    const wallOn = t >= 31.2 && !endCard;
+    const townOn = domeOn;
     const phase2 = t >= 11.72;
 
     /* ------------------------------------------------ blue camp ------- */
@@ -426,8 +431,8 @@ export class Director {
     const redOn = t < 11.65;
     const fireR = ramp(t, 4.1333, 4.4333);
     const burnR = ramp(t, 4.4667, 4.7333);
-    const vanR = ramp(t, 4.7667, 4.9667);
-    this.redFence.update({ hidden: !redOn || t >= 4.9667, open: [1 - smooth(ramp(t, 0.55, 0.9))], burn: burnR, burnAt: 1.05, vanish: vanR });
+    const vanR = ramp(t, 4.7333, 5.2);
+    this.redFence.update({ hidden: !redOn || t >= 5.25, open: [1 - smooth(ramp(t, 0.55, 0.9))], burn: burnR, burnAt: 1.05, vanish: vanR });
     this.patchRed.visible = redOn;
     this.patchRed.scale.setScalar(6.7);
     this.fireRed.visible = redOn;
@@ -440,15 +445,24 @@ export class Director {
     this.lightRed.intensity = redOn ? 3.5 * redFire : 0;
     this.rack.visible = redOn;
     this.rack.userData.logs.forEach((l, i) => (l.visible = t < 7.9 + i * 0.15));
-    if (fireR > 0 && t < 5) this.fenceFire(this.redFence, fireR, vanR, t);
+    if (t >= 4 && t <= 4.1333) {
+      const u = ramp(t, 4, 4.1333);
+      const from = mainPath.at(t);
+      const ax = lerp(from.x, RF[0] + 3.2, u);
+      const ay = lerp(1.7, 1.15, u) + Math.sin(u * Math.PI) * 1.6;
+      const az = lerp(from.z, RF[1] + 1.4, u);
+      glow.line([from.x, 1.7, from.z], [ax, ay, az], 14, 0.28, 0xfff5d0, 0.95, 0.35);
+      puff.line([from.x, 1.6, from.z], [ax, ay, az], 8, 0.42, 0xff7a28, 0.8, 0.5);
+    }
+    if (fireR > 0 && t < 5.3) this.fenceFire(this.redFence, fireR, vanR, t);
 
     /* ------------------------------------------------ orange camp ----- */
     const orangeOn = t > 16.3 && t < 30.78;
     const fireO = ramp(t, 21.2, 21.7333);
     const burnO = ramp(t, 21.8, 22.1333);
-    const vanO = ramp(t, 22.1333, 22.4333);
+    const vanO = ramp(t, 22.2, 22.75);
     const frozen = smooth(ramp(t, 23.5333, 23.7333));
-    this.orangeFence.update({ hidden: !orangeOn || t >= 22.6, burn: burnO, burnAt: ORANGE_HIT, vanish: vanO });
+    this.orangeFence.update({ hidden: !orangeOn || t >= 22.8, burn: burnO, burnAt: ORANGE_HIT, vanish: vanO });
     if (fireO > 0 && t < 22.8) this.fenceFire(this.orangeFence, fireO, vanO, t);
     this.patchOrange.visible = orangeOn && frozen < 1;
     this.patchOrange.scale.setScalar(ORANGE_R + 1.4);
@@ -523,22 +537,31 @@ export class Director {
     const b1Alive = t < 14.16;
     this.bear1.visible = b1Alive;
     const b1 = bear1Path.at(t);
-    const rear1 = Math.max(pulse(t, 1.65, 2.15, 0.15, 0.15), pulse(t, 2.95, 3.4, 0.12, 0.15), pulse(t, 5.05, 5.4, 0.1, 0.1) * 0.5, pulse(t, 10.2, 10.55, 0.12, 0.15), pulse(t, 12.95, 13.5, 0.12, 0.15), pulse(t, 13.85, 14.2, 0.1, 0.05) * 0.6);
+    const rear1 = Math.max(pulse(t, 1.2, 1.4, 0.05, 0.06), pulse(t, 1.733, 1.967, 0.06, 0.07), pulse(t, 3.1, 3.4, 0.08, 0.08), pulse(t, 5.05, 5.4, 0.1, 0.1) * 0.5, pulse(t, 10.2, 10.55, 0.12, 0.15), pulse(t, 12.95, 13.5, 0.12, 0.15), pulse(t, 13.85, 14.2, 0.1, 0.05) * 0.6);
     this.bear1.position.set(b1.x, 0, b1.z);
     this.bear1.rotation.y = bear1Path.heading(t, 0.18);
     this.bear1.pose({ walk: b1.dist * 1.5 + osc * 2 * rear1, amp: clamp(b1.moving / 3) + rear1 * 0.5, rear: rear1, roar: rear1 });
 
-    const b2On = t >= 16.3 && t < 29.55 && !townOn;
+    const b2On = t >= 16.3 && !townOn && !endCard;
     const b2 = bear2Path.at(t);
     const balled = t >= 25.52 && t < 27.76;
-    const dead2 = smooth(ramp(t, 29, 29.15));
-    this.bear2.visible = b2On && !balled;
-    this.bear2.position.set(b2.x, 0, b2.z);
-    this.bear2.rotation.y = bear2Path.heading(t, 0.18);
+    const dead2 = smooth(ramp(t, 28.6, 28.933));
+    const deathFlash = pulse(t, 28.467, 28.62, 0.03, 0.05);
+    this.bear2.visible = b2On;
+    this.bear2.position.set(balled ? B2[0] : b2.x, 0, balled ? B2[1] : b2.z);
+    this.bear2.rotation.y = balled ? 0.4 : bear2Path.heading(t, 0.18);
     const attack2 = t < 21.4 ? 0.12 + 0.08 * Math.sin(osc * 9) + pulse(t, 18.3, 18.9, 0.15, 0.15) * 0.75 + pulse(t, 21.05, 21.4, 0.1, 0.1) * 0.5 : pulse(t, 22.4, 23.15, 0.15, 0.1) * 0.6;
-    this.bear2.pose({ walk: b2.dist * 1.4 + osc * 3, amp: clamp(b2.moving / 3) + (t < 21.4 ? 0.2 : 0), rear: Math.max(0, attack2) + pulse(t, 24.55, 25.5, 0.15, 0.1) * 0.85, roar: 1 });
-    this.bear2.scale.set(1, 1 - 0.45 * dead2, 1).multiplyScalar(1 - ramp(t, 29.4, 29.55));
-    this.ball.visible = b2On && balled;
+    const curl = balled ? backOut(ramp(t, 25.52, 25.72)) : 0;
+    this.bear2.pose({
+      walk: b2.dist * 1.4 + osc * 3,
+      amp: dead2 > 0 || balled ? 0 : clamp(b2.moving / 3) + (t < 21.4 ? 0.2 : 0),
+      rear: dead2 > 0 || balled ? 0 : Math.max(0, attack2) + pulse(t, 24.55, 25.5, 0.15, 0.1) * 0.85,
+      roar: dead2 > 0.2 ? 0 : 1,
+      lie: dead2,
+      curl,
+    });
+    this.bear2.userData.fur.emissive.setRGB(deathFlash, deathFlash * 0.91, deathFlash * 0.45);
+    this.ball.visible = false;
     this.shield.visible = b2On && balled;
     if (balled) {
       const k = backOut(ramp(t, 25.52, 25.72));
@@ -546,7 +569,7 @@ export class Director {
       this.ball.scale.setScalar(0.4 + 0.6 * k);
       this.ball.rotation.set(osc * 0.6, osc * 0.4, 0);
       this.shield.position.copy(this.ball.position);
-      this.shield.scale.setScalar(k * (1 + 0.03 * Math.sin(osc * 9)));
+      this.shield.scale.setScalar(k * 2.15 * (1 + 0.03 * Math.sin(osc * 9)));
       this.shield.material.opacity = 0.22 + 0.06 * Math.sin(osc * 7);
       glow.add(B2[0], 2.2, B2[1] + 1.2, 1.8, 0xffd890, 0.8);
       glow.add(B2[0], 1.7, B2[1], 6.5, 0xffffff, 0.2);
@@ -646,6 +669,9 @@ export class Director {
 
     /* ------------------------------------------------ town ------------ */
     this.town.visible = townOn;
+    this.town.children[0].visible = wallOn;
+    this.town.children[1].visible = domeOn;
+    for (let i = 2; i < this.town.children.length; i++) this.town.children[i].visible = cabinsOn;
     this.lightTown.intensity = townOn ? 10 : 0;
     this.patchTown.visible = townOn;
     this.patchTown.scale.setScalar(20.5);
@@ -717,9 +743,9 @@ export class Director {
       if (i % step !== 0) return;
       if (flame > 0.02) {
         const fl = 0.85 + 0.25 * Math.sin(osc * 30 + r * 20);
-        puff.add(x, 0.75, z, 1.9, 0xf2340a, 0.9 * flame);
-        puff.add(x, 1.35 + r * 0.4, z, 1.5 * fl, 0xff8f16, 0.9 * flame, 2.1 * fl);
-        glow.add(x, 1.5 + r * 0.5, z, 1.2 * fl, 0xffc832, 0.32 * flame);
+        puff.add(x, 0.9, z, 1.1, 0xbd4137, 0.95 * flame, 2.6 * fl);
+        puff.add(x, 1.7 + r * 0.3, z, 0.7 * fl, 0xfae084, 0.85 * flame, 3.4 * fl);
+        glow.add(x, 1.6 + r * 0.4, z, 0.8 * fl, 0xfff5d0, 0.4 * flame, 2.2 * fl);
       }
       // dark smoke over the charred stretch
       const sm = charred * (1 - vanish);
@@ -836,7 +862,7 @@ export class Director {
       const [x, y] = head(r, 2.2);
       if (t < 0.4) hud.put(x + 6, y - 26, RAYS, { opacity: 1 - ramp(t, 0.3, 0.4) });
       if (t > 1.18 && t < 1.88) hud.emoji(x, y - 40, 'persevere', 80, pop(1.18, 1.88));
-      if (t > 4.46 && t < 5.08) hud.emoji(x, y - 40, 'scream', 80, pop(4.46, 5.08));
+      if (t > 4.4 && t < 5.1) hud.emoji(x, y - 40, 'scream', 80, pop(4.4, 5.1));
     }
 
     /* health bars */
@@ -900,17 +926,18 @@ export class Director {
     }
 
     /* comic text */
-    if (t > 15.72 && t < 16.55) {
-      const k = backOut(ramp(t, 15.72, 15.88));
-      hud.put(508, 112 + Math.sin(osc * 40) * 2, AHHH, { opacity: pulse(t, 15.72, 16.55, 0.04, 0.12), scale: lerp(0.6, 1.22, k), z: 5 });
+    if (t > 15.7667 && t < 16.5333) {
+      const k = backOut(ramp(t, 15.7667, 15.8667));
+      const out = 1 - ramp(t, 16.4667, 16.5333);
+      hud.put(500, 128 + Math.sin(osc * 40) * 2, AHHH, { opacity: out, scale: lerp(0.45, 0.93, k) * out, z: 5 });
     }
     if (t > 16.8 && t < 17.46) {
       const [x, y] = head(ms, 4.4);
       hud.put(x + 30, y - 20, '<div class="bang">!!</div>', { ...pop(16.8, 17.46), rot: 12 });
     }
-    if (t > 17.48 && t < 18.1 && hs.length) {
+    if (t > 17.4667 && t < 18.1 && hs.length) {
       const [x, y] = head(ms, 4.4);
-      hud.put(x + 58, y - 22, '<div class="say">~~·~~~ ·~~!</div>', pop(17.48, 18.1));
+      hud.put(x + 40, y - 80, '<div class="say" style="font-size:48px;padding:18px 28px">@#¥#</div>', pop(17.4667, 18.1));
       const [x2, y2] = head(hs[0], 2.0);
       hud.put(x2 - 30, y2 + 4, '<div class="say sm">~~</div>', pop(17.6, 18.1));
       const [x3, y3] = head(hs[1], 2.0);

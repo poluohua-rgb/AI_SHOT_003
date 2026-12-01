@@ -10,8 +10,8 @@ const P = {
   open: [-8.69, -14.18, 17.74, 21.4, 16],
   gate: [-6.47, -16.61, 21.07, 21.4, 16],
   fire: [-2.44, -9.47, 17.7, 22, 15.75],
-  both: [-6.96, -13.59, 30.5, 63.8, 0],
-  loot: [-12.2, -21.95, 19.5, 58, 0],
+  both: [-6.96, -13.59, 30.5, 52, 0],
+  loot: [-12.2, -21.95, 19.5, 50, 0],
   back: [-7.5, -12.5, 20, 46, 0],
   home: [-2.41, -9.28, 20.07, 43, 0],
   wide: [0, -3.4, 38, 37, 0],
@@ -20,8 +20,8 @@ const P = {
   carry: [-8.3, -11.9, 19, 46, 0],
   orangeFar: [7.5, -18, 27, 48, 0],
   tower: [2.71, -13.94, 30.2, 45, 0],
-  orange: [18, -25, 40, 48, 0],
-  orangeIn: [17.8, -21.3, 23.5, 48, 0],
+  orange: [18, -25, 40, 40, 0],
+  orangeIn: [17.8, -21.3, 23.5, 40, 0],
   boss: [2.54, -13.11, 29.6, 35, 0],
   town: [0, -0.5, 78, 50, 0],
   end: [400, 0, 50, 78, 0],
@@ -37,11 +37,11 @@ export const CAMERA_KEYS = [
   // S3 both camps, pull-back f0096–f0110, hold to f0204
   k(96, P.fire), k(110, P.both), k(204, P.both),
   // S4 loot run, follow f0205–f0219, hold to f0257
-  k(205, P.both), k(216, [-12.0, -21.2, 20.5, 59, 0]), k(219, P.loot), k(257, P.loot),
+  k(205, P.both), k(216, [-12.0, -21.2, 20.5, 52, 0]), k(219, P.loot), k(229, P.loot), k(234, [-10.4, -20.6, 22.5, 46, 0]), k(257, [-10.4, -20.6, 22.5, 46, 0]),
   // S5 return, f0258–f0273 and f0276–f0298, locked to f0346
   k(258, P.loot), k(273, P.back), k(276, P.back), k(298, P.home), k(346, P.home),
   // S6 furnace reveal, zoom-out f0347–f0359, hold to f0370
-  k(347, P.home), k(359, P.wide), k(370, P.wide),
+  k(347, P.home), k(359, P.wide, 'out2'), k(370, P.wide),
   // S7 one continuous zoom f0371–f0381, then locked. No hard cut.
   k(371, P.wide), k(381, P.fight), k(438, P.fight),
   // S8 wood pile f0439–f0449, hold, small pan f0468–f0477
@@ -49,7 +49,7 @@ export const CAMERA_KEYS = [
   // S9 whip to the orange camp f0484–f0506, hold to f0542
   k(484, P.carry), k(506, P.orangeFar), k(542, P.orangeFar),
   // S10 ease-in back to the tower f0543–f0558 (late peak), hold to f0625
-  k(543, P.orangeFar), k(558, P.tower, 'in2'), k(625, P.tower),
+  k(543, P.orangeFar), k(558, P.tower, 'in15'), k(625, P.tower),
   // S11 whip with the beam, zoom through the burn, follow the bear out
   k(626, P.tower), k(634, P.orange), k(650, P.orange), k(675, P.orangeIn, 'linear'), k(705, P.orangeIn), k(721, P.orangeIn),
   // S12 pan back to the blue camp f0727–f0739, then locked through the boss fight

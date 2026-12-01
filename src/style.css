@@ -44,7 +44,7 @@ body.capture #stage { transform: none !important; }
 #wm { position: absolute; width: 110px; }
 #wm img { width: 110px; display: block; filter: drop-shadow(0 1px 1px rgba(60, 60, 90, 0.35)); }
 
-#white { position: absolute; inset: 0; opacity: 0; background-color: #fff; background-image: repeating-linear-gradient(118deg, rgba(214, 226, 244, 0) 0 90px, rgba(214, 226, 244, 0.55) 150px, rgba(214, 226, 244, 0) 230px); background-size: 200% 200%; }
+#white { position: absolute; inset: 0; opacity: 0; background: radial-gradient(120% 80% at 30% 70%, #ffffff 0%, #e7eef6 55%, #d5e0ee 100%); }
 #frost { position: absolute; left: 0; top: 0; opacity: 0; }
 #end { position: absolute; inset: 0; }
 #logo { position: absolute; left: 122px; top: 312px; width: 483px; height: 147px; }

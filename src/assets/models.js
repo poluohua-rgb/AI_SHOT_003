@@ -635,21 +635,23 @@ export function makeBear({ armored = false, scale = 0.8 } = {}) {
 
   root.userData = { inner, tilt, head, hind, front, jaw, fur };
 
-  /** walk: gait phase, amp 0..1, rear: standing on hind legs 0..1, roar: 0..1, lie: on its side 0..1 */
-  root.pose = ({ walk = 0, amp = 0, rear = 0, roar = 0, lie = 0 } = {}) => {
+  /** walk: gait phase, amp 0..1, rear: standing on hind legs 0..1, roar: 0..1, lie: collapsed on its side 0..1, curl: tucked into a ball 0..1 */
+  root.pose = ({ walk = 0, amp = 0, rear = 0, roar = 0, lie = 0, curl = 0 } = {}) => {
     const s = Math.sin(walk) * amp;
     const c = Math.cos(walk) * amp;
-    hind[0].rotation.x = s * 0.55 + rear * 0.15;
-    hind[1].rotation.x = -s * 0.55 + rear * 0.15;
-    front[0].rotation.x = -s * 0.55 + rear * (0.9 + 0.5 * Math.sin(walk * 1.7));
-    front[1].rotation.x = s * 0.55 + rear * (0.9 - 0.5 * Math.sin(walk * 1.7));
-    tilt.rotation.x = -rear * 1.12 + c * 0.03;
-    head.rotation.x = rear * 0.75 - roar * 0.35 + s * 0.05;
-    head.rotation.y = Math.sin(walk * 0.5) * 0.12 * amp;
-    jaw.visible = roar > 0.3;
+    const up = rear * (1 - lie) * (1 - curl);
+    hind[0].rotation.x = s * 0.55 + up * 0.15 + curl * 0.9;
+    hind[1].rotation.x = -s * 0.55 + up * 0.15 + curl * 0.9;
+    front[0].rotation.x = -s * 0.55 + up * (0.9 + 0.5 * Math.sin(walk * 1.7)) - curl * 1.3;
+    front[1].rotation.x = s * 0.55 + up * (0.9 - 0.5 * Math.sin(walk * 1.7)) - curl * 1.3;
+    tilt.rotation.x = -up * 1.15 + curl * 0.65 + c * 0.03;
+    head.rotation.x = up * 0.8 - roar * 0.35 * (1 - lie) - curl * 0.7 + s * 0.05;
+    head.rotation.y = Math.sin(walk * 0.5) * 0.12 * amp * (1 - lie);
+    jaw.visible = roar > 0.3 && lie < 0.5;
     jaw.rotation.x = roar * 0.5;
-    inner.position.y = Math.abs(c) * 0.06 + lie * 0.75 * scale - (armored ? 0.72 : 0.42) * scale * (1 - 0.5 * rear);
-    inner.rotation.z = lie * 1.35;
+    inner.position.y = Math.abs(c) * 0.06 + lie * 0.55 * scale + curl * 0.15 * scale - (armored ? 0.72 : 0.42) * scale * (1 - 0.5 * up);
+    inner.rotation.z = lie * 1.6;
+    inner.rotation.y = lie * 0.35;
   };
   root.pose();
   return root;
