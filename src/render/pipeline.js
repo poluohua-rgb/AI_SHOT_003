@@ -8,17 +8,23 @@ import { BokehPass } from 'three/examples/jsm/postprocessing/BokehPass.js';
 import { GRADE_KEYS } from './grade-keys.js';
 
 /**
- * Frozen render baseline v2.
- * AgX tone mapping, exposure 1.08, half-float MSAA beauty, bloom on HDR highlights,
- * a display-space grade, then a mild depth of field focused on the camera target.
+ * Frozen render baseline v3.
+ * Same AgX chain as v2, with the snow-shadow and far-field corrections the
+ * texture scores could not absorb: a softer sun, a higher ground fill, a
+ * greyer grade and fog, and less depth of field so the north forest stays crisp.
  * Every pass is a function of the current frame only.
  */
 export const RENDER_BASELINE = Object.freeze({
-  version: 2,
+  version: 3,
   toneMapping: 'AgX',
-  exposure: 1.08,
+  exposure: 1.14,
   bloom: { strength: 0.16, radius: 0.35, threshold: 2.2 },
-  dof: { aperture: 0.00028, maxblur: 0.012 },
+  dof: { aperture: 0.00014, maxblur: 0.008 },
+  gradeBalance: [1, 1.015, 1.04],
+  fog: { color: 0xc9d0dc, near: 140, far: 460 },
+  background: 0xd4dbe6,
+  sun: { color: 0xfff6ee, intensity: 2.75, shadowRadius: 11 },
+  hemisphere: { sky: 0xe8eef4, ground: 0xc8d0da, intensity: 1.45 },
 });
 
 const GradeShader = {
@@ -47,7 +53,7 @@ const GradeShader = {
     varying vec2 vUv;
     void main() {
       vec3 x = texture2D(tDiffuse, vUv).rgb;
-      x *= vec3(1.0, 1.01, 1.05);
+      x *= vec3(1.0, 1.015, 1.04);
       x = (x - 0.5) * contrast + 0.5;
       float l = dot(x, vec3(0.2126, 0.7152, 0.0722));
       x = mix(vec3(l), x, saturation);

@@ -7,7 +7,7 @@ import {
 import { SpritePool, Snowfall, puffTexture } from './fx/index.js';
 import { clamp, lerp, ramp, pulse, kf, hash, smooth, linear, easeOut, easeIn, backOut, Path } from './util.js';
 import { CAMERA_KEYS, FOV } from './camera-keys.js';
-import { attachSky } from './render/pipeline.js';
+import { attachSky, RENDER_BASELINE } from './render/pipeline.js';
 
 export const DURATION = 37.12;
 const D2R = Math.PI / 180;
@@ -81,18 +81,19 @@ export class Director {
     this.renderer = renderer;
     this.hud = hud;
     const scene = (this.scene = new THREE.Scene());
-    scene.background = new THREE.Color(0xdee6f1);
-    scene.fog = new THREE.Fog(0xdee6f1, 80, 320);
+    scene.background = new THREE.Color(RENDER_BASELINE.background);
+    scene.fog = new THREE.Fog(RENDER_BASELINE.fog.color, RENDER_BASELINE.fog.near, RENDER_BASELINE.fog.far);
     this.camera = new THREE.PerspectiveCamera(FOV, 720 / 900, 1, 800);
     attachSky(renderer, scene);
 
-    scene.add(new THREE.HemisphereLight(0xe7f1fb, 0xb4c6e4, 1.05));
-    const sun = (this.sun = new THREE.DirectionalLight(0xfff8f0, 3.35));
+    const hemi = RENDER_BASELINE.hemisphere;
+    scene.add(new THREE.HemisphereLight(hemi.sky, hemi.ground, hemi.intensity));
+    const sun = (this.sun = new THREE.DirectionalLight(RENDER_BASELINE.sun.color, RENDER_BASELINE.sun.intensity));
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.04;
-    sun.shadow.radius = 3;
+    sun.shadow.radius = RENDER_BASELINE.sun.shadowRadius;
     scene.add(sun, sun.target);
     const fireLight = (x, z) => {
       const l = new THREE.PointLight(0xff9440, 0, 12, 2);
@@ -106,6 +107,16 @@ export class Director {
     this.lightTown = fireLight(0, 0);
     this.lightTown.position.y = 3.2;
     this.lightTown.color.set(0xffb060);
+    this.lightTown.distance = 28;
+    // A second fire on the near side of the red fence, so the band the opening shot sees is lit from the campfire.
+    this.lightRedFence = fireLight(RF[0] + 2.2, RF[1] + 3.4);
+    this.lightRedFence.distance = 10;
+    this.lightRedFence.position.y = 1.05;
+    // Warm fill on the tower logs once the crib is up. Distance stays inside the camp so the snow field is not flooded.
+    this.lightTower = fireLight(T[0] + 1.2, T[1] + 2.8);
+    this.lightTower.color.set(0xffc080);
+    this.lightTower.distance = 11;
+    this.lightTower.position.y = 1.7;
 
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), snowGroundMaterial(1600));
     ground.rotation.x = -Math.PI / 2;
@@ -192,14 +203,14 @@ export class Director {
 
     /* trees: a belt to the north plus sparse ones all around */
     const spots = [];
-    for (let i = 0; i < 420; i++) {
-      const north = i < 230;
-      const x = north ? -140 + hash(i * 1.1) * 300 : -150 + hash(i * 1.1) * 320;
-      const z = north ? -44 - hash(i * 2.3) * 130 : -40 + hash(i * 2.3) * 130;
-      const clear = [[0, 0, 26], [RC[0], RC[1], 13], [O[0], O[1], 16], [-8, -24, 9]];
+    for (let i = 0; i < 980; i++) {
+      const north = i < 720;
+      const x = north ? -170 + hash(i * 1.1) * 360 : -150 + hash(i * 1.1) * 320;
+      const z = north ? -26 - hash(i * 2.3) * 130 : -40 + hash(i * 2.3) * 130;
+      const clear = [[0, 0, 20], [F[0], F[1], 16], [RC[0], RC[1], 12], [O[0], O[1], 16], [-8, -24, 8]];
       if (clear.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r)) continue;
-      if (!north && hash(i * 5.7) < 0.45) continue;
-      spots.push([x, z, 0.75 + hash(i * 3.9) * 0.5]);
+      if (!north && hash(i * 5.7) < 0.55) continue;
+      spots.push([x, z, 0.7 + hash(i * 3.9) * 0.45]);
     }
     this.trees = makeTrees(spots);
     scene.add(this.trees);
@@ -281,6 +292,7 @@ export class Director {
       : easeName === 'in2' ? raw * raw
       : easeName === 'in15' ? Math.pow(raw, 1.35)
       : easeName === 'out2' ? 1 - (1 - raw) * (1 - raw)
+      : easeName === 'soft' ? (1 - (1 - raw) * (1 - raw)) * 0.4 + smooth(raw) * 0.6
       : easeName === 'out' ? easeOut(raw)
       : smooth(raw);
     const p = [0, 1, 2, 3, 4, 5].map((k) => lerp(a[k], b[k], shaped));
@@ -339,11 +351,12 @@ export class Director {
     const domeOn = t >= 30.7333 && !endCard;
     const cabinsOn = t >= 30.8667 && !endCard;
     const wallOn = t >= 31.2 && !endCard;
+    const covered = t >= 31.12;
     const townOn = domeOn;
     const phase2 = t >= 11.72;
 
     /* ------------------------------------------------ blue camp ------- */
-    const campOn = !townOn && !endCard;
+    const campOn = !covered && !endCard;
     const grow = smooth(ramp(t, 11.6, 11.95));
     this.patchBlue.visible = campOn;
     this.patchBlue.position.set(F[0], 0.02, lerp(F[1], -0.3, grow));
@@ -417,6 +430,7 @@ export class Director {
     this.tower.visible = campOn && towerUp && t < 30.8;
     this.tower.setLevel(t >= 27.46 ? 2 : 1);
     this.tower.scale.setScalar(0.86 * (towerUp ? lerp(0.9, 1, backOut(ramp(t, 19.95, 20.2))) : 1));
+    this.lightTower.intensity = this.tower.visible ? 18 : 0;
     this.holo1.visible = campOn && t >= 18.76 && t < 19.95;
     this.holo2.visible = campOn && t >= 26.4 && t < 27.46;
     for (const [t0, lv] of [[19.85, 1], [27.36, 2]]) {
@@ -431,8 +445,8 @@ export class Director {
     const redOn = t < 11.65;
     const fireR = ramp(t, 4.1333, 4.4333);
     const burnR = ramp(t, 4.4667, 4.7333);
-    const vanR = ramp(t, 4.7333, 5.2);
-    this.redFence.update({ hidden: !redOn || t >= 5.25, open: [1 - smooth(ramp(t, 0.55, 0.9))], burn: burnR, burnAt: 1.05, vanish: vanR });
+    const vanR = ramp(t, 4.7, 5.45);
+    this.redFence.update({ hidden: !redOn || t >= 5.5, open: [1 - smooth(ramp(t, 0.55, 0.9))], burn: burnR, burnAt: 1.05, vanish: vanR });
     this.patchRed.visible = redOn;
     this.patchRed.scale.setScalar(6.7);
     this.fireRed.visible = redOn;
@@ -442,7 +456,10 @@ export class Director {
     this.glowRed.scale.setScalar(4.4 * (1 + 0.04 * Math.sin(osc * 11)));
     this.glowRed.material.opacity = 0.16 * redFire;
     if (redOn) glow.add(RF[0], 0.8, RF[1], 3.2 * redFire + 0.5, 0xff8a2a, 0.7);
-    this.lightRed.intensity = redOn ? 3.5 * redFire : 0;
+    const redFlick = 0.72 + 0.28 * Math.sin(osc * 17);
+    this.lightRed.intensity = redOn ? 9 * redFire * redFlick : 0;
+    this.lightRed.position.y = 0.85;
+    this.lightRedFence.intensity = redOn && t < 5.8 ? 7 * redFlick : 0;
     this.rack.visible = redOn;
     this.rack.userData.logs.forEach((l, i) => (l.visible = t < 7.9 + i * 0.15));
     if (t >= 4 && t <= 4.1333) {
@@ -460,9 +477,9 @@ export class Director {
     const orangeOn = t > 16.3 && t < 30.78;
     const fireO = ramp(t, 21.2, 21.7333);
     const burnO = ramp(t, 21.8, 22.1333);
-    const vanO = ramp(t, 22.2, 22.75);
+    const vanO = ramp(t, 22.15, 22.95);
     const frozen = smooth(ramp(t, 23.5333, 23.7333));
-    this.orangeFence.update({ hidden: !orangeOn || t >= 22.8, burn: burnO, burnAt: ORANGE_HIT, vanish: vanO });
+    this.orangeFence.update({ hidden: !orangeOn || t >= 23.0, burn: burnO, burnAt: ORANGE_HIT, vanish: vanO });
     if (fireO > 0 && t < 22.8) this.fenceFire(this.orangeFence, fireO, vanO, t);
     this.patchOrange.visible = orangeOn && frozen < 1;
     this.patchOrange.scale.setScalar(ORANGE_R + 1.4);
@@ -505,7 +522,7 @@ export class Director {
     });
 
     /* ------------------------------------------------ people ---------- */
-    const peopleOn = !townOn && !endCard;
+    const peopleOn = !covered && !endCard;
     const carryMain = kf(t, [[7.85, 0], [8.7, 9], [10.15, 9], [11.15, 0], [15.35, 0], [15.95, 20], [18.8, 20], [19.95, 6], [24.4, 6], [24.7, 0]], linear);
     const carryH = kf(t, [[15.4, 0], [16, 18], [18.85, 18], [19.9, 0]], linear);
     const aimMain = Math.max(pulse(t, 2.45, 4.4, 0.15, 0.3), pulse(t, 12.85, 14.3, 0.15, 0.2), pulse(t, 24.75, 29, 0.15, 0.2));
@@ -542,7 +559,7 @@ export class Director {
     this.bear1.rotation.y = bear1Path.heading(t, 0.18);
     this.bear1.pose({ walk: b1.dist * 1.5 + osc * 2 * rear1, amp: clamp(b1.moving / 3) + rear1 * 0.5, rear: rear1, roar: rear1 });
 
-    const b2On = t >= 16.3 && !townOn && !endCard;
+    const b2On = t >= 16.3 && !covered && !endCard;
     const b2 = bear2Path.at(t);
     const balled = t >= 25.52 && t < 27.76;
     const dead2 = smooth(ramp(t, 28.6, 28.933));
@@ -669,10 +686,27 @@ export class Director {
 
     /* ------------------------------------------------ town ------------ */
     this.town.visible = townOn;
-    this.town.children[0].visible = wallOn;
-    this.town.children[1].visible = domeOn;
-    for (let i = 2; i < this.town.children.length; i++) this.town.children[i].visible = cabinsOn;
-    this.lightTown.intensity = townOn ? 10 : 0;
+    this.town.children.forEach((ch, i) => {
+      if (!ch.userData.baseScale) ch.userData.baseScale = ch.scale.clone();
+      const show = i === 0 ? wallOn : i === 1 ? domeOn : cabinsOn;
+      const k = i === 0 ? smooth(ramp(t, 31.2, 31.45)) : i === 1 ? smooth(ramp(t, 30.7333, 31.15)) : smooth(ramp(t, 30.8667, 31.12));
+      ch.visible = show;
+      const s = ch.userData.baseScale;
+      ch.scale.set(s.x * k, s.y * k, s.z * k);
+    });
+    this.lightTown.intensity = townOn ? 40 : 0;
+    this.lightTown.decay = 1;
+    if (wallOn) {
+      for (let i = 0; i < 8; i++) {
+        const a = -Math.PI / 2 + ((i + 0.5) / 8) * Math.PI * 2;
+        const mx = Math.cos(a) * 21.6;
+        const mz = Math.sin(a) * 21.6;
+        glow.add(mx, 3.2, mz, 2.4, 0xffe0a0, 0.9);
+        glow.add(mx, 4.8, mz, 1.6, 0xfff1c4, 0.75);
+        const b = a + Math.PI / 8;
+        glow.add(Math.cos(b) * 20.8, 1.8, Math.sin(b) * 20.8, 1.5, 0xffd090, 0.65);
+      }
+    }
     this.patchTown.visible = townOn;
     this.patchTown.scale.setScalar(20.5);
     this.glowTown.visible = townOn;

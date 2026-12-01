@@ -41,7 +41,7 @@ export const CAMERA_KEYS = [
   // S5 return, f0258–f0273 and f0276–f0298, locked to f0346
   k(258, P.loot), k(273, P.back), k(276, P.back), k(298, P.home), k(346, P.home),
   // S6 furnace reveal, zoom-out f0347–f0359, hold to f0370
-  k(347, P.home), k(359, P.wide, 'out2'), k(370, P.wide),
+  k(347, P.home), k(359, P.wide, 'soft'), k(370, P.wide),
   // S7 one continuous zoom f0371–f0381, then locked. No hard cut.
   k(371, P.wide), k(381, P.fight), k(438, P.fight),
   // S8 wood pile f0439–f0449, hold, small pan f0468–f0477
@@ -51,9 +51,9 @@ export const CAMERA_KEYS = [
   // S10 ease-in back to the tower f0543–f0558 (late peak), hold to f0625
   k(543, P.orangeFar), k(558, P.tower, 'in15'), k(625, P.tower),
   // S11 whip with the beam, zoom through the burn, follow the bear out
-  k(626, P.tower), k(634, P.orange), k(650, P.orange), k(675, P.orangeIn, 'linear'), k(705, P.orangeIn), k(721, P.orangeIn),
-  // S12 pan back to the blue camp f0727–f0739, then locked through the boss fight
-  k(727, P.orangeIn), k(739, P.boss), k(922, P.boss),
+  k(626, P.tower), k(634, P.orange), k(650, P.orange), k(675, P.orangeIn, 'linear'), k(705, P.orangeIn), k(712, P.orangeIn),
+  // S12 follows the bear off the orange camp. The reference has left by file 0718 and is on open snow by file 0729.
+  k(720, [12.2, -18.8, 18.5, 40, 0], 'out2'), k(728, [11.4, -18.0, 20, 38, 0]), k(739, P.boss), k(922, P.boss),
   // S13 town zoom-out f0923–f0936, then locked
   k(923, P.boss), k(936, P.town), k(989, P.town),
   // S14 hard cut into the end card at f0990

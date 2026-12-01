@@ -4,6 +4,6 @@
  * Shadow and highlight tints are multipliers. The end card eases the vignette off.
  */
 export const GRADE_KEYS = [
-  [0, 1.22, 1.02, 0.9, 0.96, 1.1, 0.98, 1.01, 1.08, 0.1],
+  [0, 1.18, 1.0, 0.96, 0.97, 0.99, 1.0, 1.01, 1.03, 0.08],
   [33, 1.0, 0.98, 0.98, 0.99, 1.02, 1.0, 1.0, 1.0, 0.04],
 ];

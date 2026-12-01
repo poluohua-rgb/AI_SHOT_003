@@ -221,6 +221,11 @@ def main():
             'rgb_distance_mean': round(float(np.mean(de_s)), 2),
             'mad_mean': round(float(np.mean(mad_pair)), 2),
         },
+        # file is the 1-based capture index; frame is the gap-analysis index (file - 1).
+        'frames': [
+            {'file': i * args.stride + 1, 'frame': i * args.stride, 'ssim': round(float(v), 4)}
+            for i, v in enumerate(ssim_s)
+        ],
         'tier1': {
             'ref_cuts_detected': ref_cuts,
             'our_cuts_detected': our_cuts,
@@ -248,7 +253,10 @@ def main():
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(text)
         print(out)
-    print('ssim', summary['guardrail']['ssim_mean'], 'rgb', summary['guardrail']['rgb_distance_mean'])
+    worst = sorted(summary['frames'], key=lambda r: r['ssim'])[:8]
+    print('ssim', summary['guardrail']['ssim_mean'], 'rgb', summary['guardrail']['rgb_distance_mean'],
+          'min', summary['guardrail']['ssim_min'], 'at', worst[0]['file'] if worst else None)
+    print('worst frames', ' '.join(f"{r['file']}:{r['ssim']}" for r in worst))
     print('ref cuts', ref_cuts, 'our cuts', our_cuts)
     print('move start err mean|.|', summary['tier1']['cam_move_start_err_frames'])
     print('rhythm lag median', summary['tier1']['rhythm_lag_median'])

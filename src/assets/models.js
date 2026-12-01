@@ -277,19 +277,21 @@ export class Fence {
         }
       });
       const burnt = this.charAt(p, burn, burnAt);
-      const sink = 1 - clamp(vanish * 1.3 - p.r3 * 0.3);
+      // A scale of exactly 0 on a leaned instance makes SwiftShader drop the whole frame to black.
+      const sunk = clamp((vanish - p.r3 * 0.55) / 0.55);
+      const sink = 1 - sunk * 0.96;
       if (burnt > 0) {
         const lean = burnt * (1.35 + 0.7 * p.r2);
         const dir = p.a + (p.r3 - 0.5) * 2.4;
         _e.set(Math.sin(dir) * lean, 0, -Math.cos(dir) * lean);
         _q.setFromEuler(_e);
         const w = 1 + burnt * (0.1 + 0.2 * p.r2);
-        _s.set(w, p.h * (1 + burnt * (p.r2 * 0.5 - 0.05)) * sink, w);
+        _s.set(w, Math.max(0.04, p.h * (1 + burnt * (p.r2 * 0.5 - 0.05)) * sink), w);
       } else {
         _q.identity();
         _s.set(1, p.h, 1);
       }
-      _v.set(x, 0, z);
+      _v.set(x, -sunk * (p.h + 0.6), z);
       _m4.compose(_v, _q, _s);
       this.post.setMatrixAt(i, _m4);
       _c.copy(this.barkColors[i]).lerp(_c2.set(0x15131a), burnt);
