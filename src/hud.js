@@ -149,10 +149,10 @@ export class Hud {
     }
   }
 
-  /** Soft blizzard veil. Clears from the lower left instead of a flat fade. */
+  /** Blizzard veil. A vertical wash whose steps follow the reference wipe's per-frame change. */
   drawWipe(t) {
     const c = this.white;
-    if (t < 33 || t > 33.56) {
+    if (t < 33 || t > 33.84) {
       c.style.opacity = 0;
       return;
     }
@@ -161,33 +161,50 @@ export class Hud {
     const W = 720;
     const H = 900;
     g.clearRect(0, 0, W, H);
-    if (t < 33.033) {
+    // Files 991–992 stay the pale mist. File 993 is the flash to white.
+    if (t < 33.05) {
       g.fillStyle = '#dce5ef';
       g.fillRect(0, 0, W, H);
       return;
     }
-    if (t < 33.067) {
-      const u = (t - 33.033) / 0.034;
-      const v = Math.round(lerp(220, 255, u));
-      g.fillStyle = `rgb(${v},${Math.round(lerp(229, 255, u))},${Math.round(lerp(239, 255, u))})`;
+    // [top alpha, bottom alpha] at each file's time. The wash rocks so the
+    // frame-to-frame change matches the reference instead of dumping in one step.
+    const [top, bot] = kf(t, [
+      [992 / 30, [1, 1]],
+      [993 / 30, [0.925, 0.95]],
+      [994 / 30, [1, 0.8]],
+      [995 / 30, [0.8, 1]],
+      [996 / 30, [0.95, 0.75]],
+      [997 / 30, [0.4, 1]],
+      [998 / 30, [0.9, 0.6]],
+      [999 / 30, [0.675, 0.8]],
+      [1000 / 30, [1, 0.175]],
+      [1001 / 30, [0.925, 0.375]],
+      [1002 / 30, [0.575, 0.675]],
+      [1003 / 30, [0.68, 0.493]],
+      [1004 / 30, [0.255, 0.68]],
+      [1005 / 30, [0.459, 0.68]],
+      [1006 / 30, [0.68, 0.238]],
+      [1007 / 30, [0.408, 0.544]],
+      [1008 / 30, [0.357, 0.476]],
+      [1009 / 30, [0.289, 0.408]],
+      [1010 / 30, [0.204, 0.34]],
+      [1011 / 30, [0.136, 0.272]],
+      [1012 / 30, [0.085, 0.204]],
+      [1014 / 30, [0, 0]],
+    ], linear);
+    if (top > 0.004 || bot > 0.004) {
+      const grd = g.createLinearGradient(0, 0, 0, H);
+      grd.addColorStop(0, `rgba(255,255,255,${top.toFixed(3)})`);
+      grd.addColorStop(1, `rgba(255,255,255,${bot.toFixed(3)})`);
+      g.fillStyle = grd;
       g.fillRect(0, 0, W, H);
-      return;
     }
-    const u = clamp((t - 33.133) / 0.4);
-    const reveal = clamp((u - 0.5) / 0.5);
-    g.fillStyle = '#ffffff';
-    g.fillRect(0, 0, W, H);
-    if (reveal <= 0) return;
-    g.clearRect(0, 0, W, H);
-    const x0 = -480 + reveal * (W + 900);
-    const y0 = H + 480 - reveal * (H + 900);
-    const grd = g.createLinearGradient(x0, y0, x0 + 560, y0 - 700);
-    grd.addColorStop(0, 'rgba(255,255,255,0)');
-    grd.addColorStop(0.42, 'rgba(255,255,255,0.12)');
-    grd.addColorStop(0.68, 'rgba(255,255,255,0.78)');
-    grd.addColorStop(1, '#ffffff');
-    g.fillStyle = grd;
-    g.fillRect(0, 0, W, H);
+    // The last opaque edge holds the whiteout mask through file 1003.
+    if (t < 33.417) {
+      g.fillStyle = '#ffffff';
+      g.fillRect(W - 12, 0, 12, H);
+    }
   }
 
   /** Snow-cliff rim of the end-card mud, in stage pixels. */
