@@ -8,4 +8,4 @@ File `NNNN` is time `(N-1)/30` seconds. Gap-analysis frame `fN` is file `N+1`.
 
 Reference frames come from `tools/fidelity/ref.sh` (`out/ref`) or, if that has not been run, from `/tmp/ref/frames`.
 
-The pass thresholds live in the fidelity plan. This scorer covers the tier 1 timing and the whole-frame guardrail. Region texture scores and actor boxes land with the capture `--state` and `--id` passes.
+The pass thresholds live in the fidelity plan. `score.py` covers the tier 1 timing and the whole-frame guardrail, and it attaches the layout block from `tools/fidelity/project.mjs`: on-screen position and size of the key objects and each character, in percent of the frame, plus the path error at the gap keyframes (feet and centre, in px on the 720×900 frame). `python3 tools/fidelity/layout.py` prints that block on its own. Region texture scores still wait on a capture `--state` and `--id` pass.

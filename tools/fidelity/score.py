@@ -244,6 +244,7 @@ def main():
         'our_mad_top': sorted(
             [{'f': i, 'mad': round(float(v), 2)} for i, v in enumerate(our_mad) if v > 12],
             key=lambda r: -r['mad'])[:25],
+        'layout': layout_report(),
     }
     text = json.dumps(summary, indent=2)
     if args.out:
@@ -265,6 +266,21 @@ def main():
             f"{e['move']['f0']}:{'miss' if e.get('missing') else e['err_start']}"
             for e in s['move_err'])
         print(f"  {s['id']} lag {s['rhythm_lag']:+d} r {s['rhythm_r']}  start {bits}  our {s['our_windows']}")
+    lay = summary.get('layout') or {}
+    for r in lay.get('checks', []):
+        e = r['err']
+        print(f"  layout {r['shot']} {r['id']} f{r['file']} "
+              f"dCx {e.get('cx', '-')} dCy {e.get('cy', '-')} dH {e.get('h', '-')} dW {e.get('w', '-')}")
+
+def layout_report():
+    """On-screen position and size from the same camera the director uses."""
+    import subprocess
+    proc = subprocess.run(['node', 'tools/fidelity/project.mjs'], cwd=ROOT, capture_output=True, text=True)
+    if proc.returncode != 0:
+        print(proc.stderr, file=sys.stderr)
+        return None
+    return json.loads(proc.stdout)
+
 
 if __name__ == '__main__':
     main()
