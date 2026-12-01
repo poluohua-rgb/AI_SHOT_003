@@ -35,7 +35,7 @@ const HELP_S = 0.82;
 const face = (from, to) => Math.atan2(to[0] - from[0], to[1] - from[1]);
 
 const mainPath = new Path([
-  [0.1, -6.0, -7.42], [0.8, -1.6, -8.62, -0.35], [2.1, -1.6, -8.62], [2.4, -1.3, -5.9, -0.5], [3.2, -1.3, -5.9],
+  [0.1, -6.0, -7.42], [0.5, -3.49, -8.11], [0.8, -3.4, -8.2, Math.PI], [2.1, -3.4, -8.2], [2.4, -0.9, -4.5, -0.4], [3.2, -0.9, -4.5],
   [3.65, -3.3, -8.3, -0.75], [6.65, -3.3, -8.3], [6.9, -7.0, -6.6], [7.05, -8.6, -8.2], [7.7, -13.0, -17.5, face([-13, -17.5], RACK)],
   [8.75, -13.0, -17.5], [9.4, -8.6, -10.4], [9.6, -8.6, -8.2], [9.75, -7.0, -6.6], [10.15, -2.2, -5.4, face([-2.2, -5.4], F)], [11.5, -2.2, -5.4],
   [12.3, 0.4, -7.6, Math.PI], [12.55, 0.4, -7.7], [12.95, -4.6, -6.4, face([-4.6, -6.4], B1)], [14.6, -4.6, -6.4], [14.85, -6.6, -6.2], [15.05, -8.3, -7.9],
@@ -387,25 +387,25 @@ export class Director {
     this.glowBlue.scale.setScalar(gb * (1 + 0.04 * Math.sin(osc * 13)));
     this.glowBlue.material.opacity = t < 11.55 ? 0.16 : 0.1;
     // The barrel light sits on the metal. Dropping it to the hearth left the staves at #52474f.
-    this.lightBlue.intensity = campOn ? (t < 11.55 ? 4 * Math.max(fireLevel, 0.35) : 8 * Math.max(furnaceIn, f2 ? 1 : 0)) : 0;
-    this.lightBlue.position.y = t < 11.55 ? 1.3 : 2.5;
+    // Frame 592 looks down the near side of the barrel before the tower fill exists, so that face
+    // was left at about #635053. A warm light on the camera side of the barrel lifts it.
+    const barrelFill = t >= 18.55 && t < 19.95;
+    this.lightBlue.intensity = campOn ? (t < 11.55 ? 4 * Math.max(fireLevel, 0.35) : (barrelFill ? 14 : 8) * Math.max(furnaceIn, f2 ? 1 : 0)) : 0;
+    this.lightBlue.position.y = t < 11.55 ? 1.3 : barrelFill ? 1.8 : 2.5;
+    this.lightBlue.position.x = F[0];
+    this.lightBlue.position.z = F[1] + (barrelFill ? 1.25 : 0);
     this.lightBlue.color.setHex(0xff9440);
     const mouth = this.furnace.userData.melt?.material;
     const mouthCore = this.furnace.userData.melt2?.material;
-    if (mouth) mouth.color.setHex(0xff6a10);
-    if (mouthCore) mouthCore.color.setHex(0xffc010);
+    if (mouth) mouth.color.setHex(0xff5c12);
+    if (mouthCore) mouthCore.color.setHex(0xff9a28);
     if (campOn) {
       if (t < 11.3) glow.add(F[0], 0.8, F[1], 3.4 * fireLevel + 0.6, 0xff8a2a, 0.75);
       else if (t < 11.55) glow.add(F[0], 0.5, F[1], 3.2, 0xff8a2a, 0.8);
       else if (!f2) {
         const my = 2.58 * this.furnace.scale.y + 0.2;
-        // Saturated orange in the gaps between the hearth stones. Normal blend, so bloom cannot wash it to cream.
-        const sc = this.furnace.scale.x;
-        for (let i = 0; i < 7; i++) {
-          const a = ((i + 0.5) / 7) * Math.PI * 2 + 0.2;
-          const r = 1.22 * sc;
-          glow.add(F[0] + Math.cos(a) * r, 0.46, F[1] + Math.sin(a) * r, 0.5, 0xff1e04, furnaceIn, 0.62);
-        }
+        // The hearth arches are open now, so the chamber mesh is the fire. Sprites in the gaps
+        // tinted the stones pink and bloomed the chamber out to cream.
         for (let i = 0; i < 6; i++) {
           const ph = (osc * (0.7 + hash(i) * 0.6) + hash(i * 3)) % 1;
           glow.add(F[0] + (hash(i * 7) - 0.5) * 0.45, my + ph * 0.8, F[1] + (hash(i * 9) - 0.5) * 0.35, 0.1, 0xff5a10, (1 - ph) * 0.35);
