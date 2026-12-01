@@ -812,9 +812,39 @@ export function makeFurnace() {
   g.add(barrel);
   const metal = texMat('metal', { fallback: PAL.metal });
   const BH = 2.3;
-  barrel.add(M(new THREE.CylinderGeometry(1.0, 0.84, BH, 12), metal, 0, BH / 2, 0));
+  barrel.add(M(new THREE.CylinderGeometry(1.0, 0.84, BH, 8), metal, 0, BH / 2, 0));
   barrel.add(M(new THREE.CylinderGeometry(1.07, 1.07, 0.2, 12), lam(0x6a6b76), 0, BH - 0.06, 0));
-  barrel.add(M(new THREE.CylinderGeometry(0.93, 0.93, 0.14, 12), lam(0x3c3d46), 0, 0.75, 0));
+  const hoopMat = lam(0x3c3d46);
+  barrel.add(M(new THREE.CylinderGeometry(0.93, 0.93, 0.14, 12), hoopMat, 0, 0.75, 0));
+  // Reference f0880: an octagonal bucket with faint seams on its corners and a few dark rivets on the rims.
+  const ribs = 8;
+  const lean = Math.atan2(0.16, BH);
+  const ribGeo = new THREE.CylinderGeometry(0.03, 0.03, BH - 0.2, 4);
+  for (let i = 0; i < ribs; i++) {
+    const pivot = G(0, 0, 0);
+    pivot.rotation.y = -(i / ribs) * Math.PI * 2;
+    const rib = M(ribGeo, hoopMat, 0.935, BH / 2 - 0.05, 0);
+    rib.rotation.z = -lean;
+    pivot.add(rib);
+    barrel.add(pivot);
+  }
+  const hoops = [[0.75, 0.93], [BH - 0.06, 1.07]];
+  const rivets = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.05, 0.05, 0.05, 6).rotateZ(Math.PI / 2),
+    lam(0x55565f),
+    ribs * hoops.length,
+  );
+  hoops.forEach(([y, r], h) => {
+    for (let i = 0; i < ribs; i++) {
+      const a = ((i + 0.5) / ribs) * Math.PI * 2;
+      _q.setFromEuler(_e.set(0, -a, 0));
+      _m4.compose(_v.set(Math.cos(a) * (r + 0.01), y, Math.sin(a) * (r + 0.01)), _q, _s.set(1, 1, 1));
+      rivets.setMatrixAt(h * ribs + i, _m4);
+    }
+  });
+  rivets.castShadow = true;
+  rivets.frustumCulled = false;
+  barrel.add(rivets);
   const moltenMap = tex('molten');
   const melt = new THREE.Mesh(new THREE.CircleGeometry(0.94, 16), moltenMap ? basic(0xffffff, { map: moltenMap }) : basic(0xffd23a));
   melt.rotation.x = -Math.PI / 2;
@@ -1154,10 +1184,11 @@ export function makeRack() {
 export function makeTrees(spots) {
   const g = G();
   const n = spots.length;
-  // Reference spruces: a tall reddish trunk and four snow-laden tiers.
+  // Reference spruces: slender (foliage about a third as wide as the tree is tall), with the reddish trunk
+  // bare for the lower third and four snow-laden tiers above it.
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.15, 1.6, 6).translate(0, 0.8, 0), lam(0x7a5a60), n);
   const pine = texMat('pine', { fallback: 0xdde5f0 });
-  const tiers = [[0.9, 1.15, 1.0], [0.72, 1.0, 1.65], [0.55, 0.9, 2.25], [0.36, 0.8, 2.8]].map(
+  const tiers = [[0.62, 1.0, 1.25], [0.5, 0.9, 1.85], [0.38, 0.8, 2.4], [0.24, 0.7, 2.9]].map(
     ([r, h, y]) => new THREE.InstancedMesh(new THREE.ConeGeometry(r, h, 9).translate(0, y + h / 2, 0), pine, n),
   );
   const [low, mid, top, tip] = tiers;
