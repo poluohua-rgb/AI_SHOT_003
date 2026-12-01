@@ -293,7 +293,6 @@ export class Director {
       : easeName === 'in15' ? Math.pow(raw, 1.35)
       : easeName === 'out2' ? 1 - (1 - raw) * (1 - raw)
       : easeName === 'soft' ? (1 - (1 - raw) * (1 - raw)) * 0.4 + smooth(raw) * 0.6
-      : easeName === 'town' ? raw * 0.55 + smooth(raw) * 0.45
       : easeName === 'out' ? easeOut(raw)
       : smooth(raw);
     const p = [0, 1, 2, 3, 4, 5].map((k) => lerp(a[k], b[k], shaped));
