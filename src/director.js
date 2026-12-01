@@ -406,7 +406,7 @@ export class Director {
     // was left at about #635053. A warm light on the camera side of the barrel lifts it.
     const barrelFill = t >= 18.55 && t < 19.95;
     const byFire = t >= 2.3 && t < 3.4;
-    this.lightBlue.intensity = campOn ? (t < 11.55 ? (byFire ? 1.6 : 3.2) * Math.max(fireLevel, 0.35) : (barrelFill ? 10 : 8) * Math.max(furnaceIn, f2 ? 1 : 0)) : 0;
+    this.lightBlue.intensity = campOn ? (t < 11.55 ? (byFire ? 0.7 : 3.2) * Math.max(fireLevel, 0.35) : (barrelFill ? 10 : 8) * Math.max(furnaceIn, f2 ? 1 : 0)) : 0;
     this.lightBlue.position.y = t < 11.55 ? 1.3 : barrelFill ? 1.6 : 2.5;
     this.lightBlue.position.x = F[0] + (barrelFill ? 0.35 : 0);
     this.lightBlue.position.z = F[1] + (barrelFill ? 0.7 : 0);
@@ -580,10 +580,11 @@ export class Director {
     const b1Alive = t < 14.16;
     this.bear1.visible = b1Alive;
     const b1 = bear1Path.at(t);
-    const rear1 = Math.max(pulse(t, 1.2, 1.4, 0.05, 0.06), pulse(t, 1.733, 1.967, 0.06, 0.07), pulse(t, 3.1, 3.4, 0.08, 0.08), pulse(t, 5.05, 5.4, 0.1, 0.1) * 0.5, pulse(t, 9.25, 9.7, 0.08, 0.1), pulse(t, 10.2, 10.55, 0.12, 0.15), pulse(t, 12.95, 13.5, 0.12, 0.15), pulse(t, 13.72, 14.28, 0.1, 0.08));
+    const rear1 = Math.max(pulse(t, 1.2, 1.4, 0.05, 0.06), pulse(t, 1.733, 1.967, 0.06, 0.07), pulse(t, 3.1, 3.4, 0.08, 0.08), pulse(t, 5.05, 5.4, 0.1, 0.1) * 0.5, pulse(t, 10.2, 10.55, 0.12, 0.15), pulse(t, 12.95, 13.5, 0.12, 0.15), pulse(t, 13.72, 14.28, 0.1, 0.08));
+    const charge = pulse(t, 9.3, 9.75, 0.08, 0.1);
     this.bear1.position.set(b1.x, 0, b1.z);
     this.bear1.rotation.y = bear1Path.heading(t, 0.18);
-    this.bear1.pose({ walk: b1.dist * 1.5 + osc * 2 * rear1, amp: clamp(b1.moving / 3) + rear1 * 0.5, rear: rear1, roar: rear1 });
+    this.bear1.pose({ walk: b1.dist * 1.5 + osc * 2 * rear1, amp: clamp(b1.moving / 3) + rear1 * 0.5, rear: rear1, roar: Math.max(rear1, charge) });
 
     const b2On = t >= 16.3 && !covered && !endCard;
     const b2 = bear2Path.at(t);
@@ -603,12 +604,16 @@ export class Director {
       lie: dead2,
       curl,
     });
-    this.bear2.userData.fur.emissive.setRGB(deathFlash, deathFlash * 0.91, deathFlash * 0.45);
-    this.lightFlash.intensity = deathFlash * 46;
-    this.lightFlash.position.set(balled ? B2[0] : b2.x, 1.5, balled ? B2[1] : b2.z);
+    const fur2 = this.bear2.userData.fur;
+    fur2.emissive.setRGB(deathFlash * 2, deathFlash * 1.5, deathFlash * 0.4);
+    fur2.emissiveIntensity = deathFlash > 0.15 ? 3 : 1;
+    this.lightFlash.intensity = deathFlash * 80;
+    this.lightFlash.position.set((balled ? B2[0] : b2.x) + 0.4, 2.4, (balled ? B2[1] : b2.z) + 1.6);
     const burnLit = b2On && t >= 21.45 && t < 23.7;
-    this.lightBurn.intensity = burnLit ? 26 : 0;
-    this.lightBurn.position.set(b2.x + 2.6, 2.2, b2.z - 1.5);
+    this.lightBurn.intensity = burnLit ? 55 : 0;
+    this.lightBurn.distance = 16;
+    // South of the bear, toward the camera and the furnace, so the flank we see catches the fire.
+    this.lightBurn.position.set(b2.x + 1.4, 3.4, b2.z + 2.8);
     this.ball.visible = false;
     this.shield.visible = b2On && balled;
     if (balled) {
