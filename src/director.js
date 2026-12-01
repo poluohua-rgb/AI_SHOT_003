@@ -80,13 +80,61 @@ const woodKeys = [
 const meatKeys = [[28.9667, 0], [29.1667, 919], [29.5, 1556], [30.4667, 80], [32.9667, 1427]];
 const tempKeys = [[11.6333, -94], [11.6667, -89], [11.8333, -75], [12, -58], [30.9, -58], [31, -44], [31.0667, -33], [31.2667, -4]];
 
-// S13 zoom, 14 frames from f0922. The steps follow the reference MAD: a strong
-// first frame, three more like it, then about half.
-function townEase(raw) {
-  const c = [0, 0.09, 0.19, 0.295, 0.395, 0.45, 0.505, 0.565, 0.605, 0.66, 0.722, 0.788, 0.853, 0.933, 1];
-  const x = Math.min(1, Math.max(0, raw)) * 14;
-  const i = Math.min(13, Math.floor(x));
+// Per-frame camera steps, each table normalized from the reference's incoming MAD
+// on that move. The length of a table is the frame span of its key pair.
+const STEP = {
+  s2: [0, 0.1146, 0.1979, 0.2812, 0.4167, 0.4948, 0.5781, 0.7031, 0.776, 0.8385, 0.9427, 1],
+  s3: [0, 0.0729, 0.1215, 0.1741, 0.2591, 0.3158, 0.3725, 0.4696, 0.5304, 0.5911, 0.6923, 0.753, 0.8097, 0.9028, 0.9514, 1],
+  s4: [0, 0.0645, 0.1694, 0.2258, 0.2823, 0.371, 0.4194, 0.4677, 0.5484, 0.5968, 0.6532, 0.7339, 0.7823, 0.8306, 0.9113, 0.9597, 1],
+  s5a: [0, 0.0374, 0.0981, 0.1449, 0.1916, 0.2523, 0.285, 0.3178, 0.3645, 0.3925, 0.4159, 0.4533, 0.4813, 0.5093, 0.5561, 0.5841, 0.6121, 0.6589, 0.6916, 0.7243, 0.7757, 0.8084, 0.8411, 0.9019, 0.9346, 0.9673, 1],
+  s5b: [0, 0.0915, 0.1479, 0.2042, 0.2958, 0.3451, 0.4014, 0.5, 0.5634, 0.6268, 0.7465, 0.8169, 0.8873, 1],
+  s6: [0, 0.07, 0.21, 0.45, 0.61, 0.73, 0.83, 0.91, 0.95, 0.97, 0.982, 0.988, 0.992, 1],
+  s11: [0, 0.0615, 0.1077, 0.159, 0.2154, 0.3128, 0.3744, 0.4359, 0.5231, 0.5846, 0.6462, 0.7282, 0.7795, 0.8256, 0.8872, 0.9231, 0.9538, 1],
+  s12a: [0, 0.1282, 0.2564, 0.4615, 0.5897, 0.7436, 1],
+  s12b: [0, 0.2692, 0.5385, 1],
+  s12c: [0, 0.0796, 0.1681, 0.3097, 0.4159, 0.531, 0.708, 0.8319, 0.9646, 1],
+};
+
+function stepEase(raw, c) {
+  const n = c.length - 1;
+  const x = Math.min(1, Math.max(0, raw)) * n;
+  const i = Math.min(n - 1, Math.floor(x));
   return c[i] * (1 - (x - i)) + c[i + 1] * (x - i);
+}
+
+// S13 zoom. Early steps are smaller in parameter space because the close camera
+// travels more pixels per step; the tail stays up so the zoom does not die early.
+function townEase(raw) {
+  const c = [0, 0.05, 0.11, 0.18, 0.25, 0.28, 0.31, 0.34, 0.37, 0.46, 0.57, 0.69, 0.81, 0.92, 1];
+  return stepEase(raw, c);
+}
+
+// Extra yaw on holds and the burn, where the reference keeps stepping after the
+// authored move has arrived. Zero at both ends, so the layout poses stay put.
+function rhythmNudge(t) {
+  const N = Math.round(t * 30) + 1;
+  const band = (t0, t1, phase) => {
+    if (t < t0 || t > t1) return 0;
+    const u = (t - t0) / (t1 - t0);
+    const env = Math.sin(u * Math.PI) ** 0.55;
+    const step = N % 3 === phase ? 1 : 0.3;
+    return env * step;
+  };
+  return {
+    // S4 hold: the wide snow needs a real step or the 3-frame bumps stay under the noise.
+    yaw: band(7.3333, 7.8667, 0) * 4.6,
+    // S11 burn, then the follow. Zero at both ends, so the orange and boss poses stay.
+    x: band(21.62, 22.36, N < 663 ? 0 : 1) * 1.15 + band(23.47, 24.04, 2) * 0.95,
+  };
+}
+
+// Walk-cycle clock. The body keeps the smooth position; the legs step on the
+// reference's loud frames (file number mod 3 === phase).
+function steppedClock(t, phase) {
+  const f = Math.round(t * 30);
+  const off = ((phase - 1) % 3 + 3) % 3;
+  const q = Math.floor((f - off) / 3) * 3 + off;
+  return Math.max(0, q) / 30;
 }
 
 export class Director {
@@ -341,9 +389,13 @@ export class Director {
       : easeName === 'in12' ? Math.pow(raw, 1.3)
       : easeName === 'whip' ? raw * 0.4 + smooth(raw) * 0.6
       : easeName === 'out' ? easeOut(raw)
+      : STEP[easeName] ? stepEase(raw, STEP[easeName])
       : smooth(raw);
     const p = [0, 1, 2, 3, 4, 5].map((k) => lerp(a[k], b[k], shaped));
-    const [, tx, tz, dist, pitch, yaw] = p;
+    let [, tx, tz, dist, pitch, yaw] = p;
+    const nudge = rhythmNudge(t);
+    yaw += nudge.yaw;
+    tx += nudge.x;
     const ph = pitch * D2R;
     const yw = yaw * D2R;
     const cam = this.camera;
@@ -368,11 +420,12 @@ export class Director {
     sun.target.updateMatrixWorld();
   }
 
-  placeWalker(obj, path, t, { stride = 2.6, extra = {} } = {}) {
+  placeWalker(obj, path, t, { stride = 2.6, extra = {}, clock = null } = {}) {
     const s = path.at(t);
+    const g = clock == null ? s : path.at(clock);
     obj.position.set(s.x, 0, s.z);
     obj.rotation.y = path.heading(t);
-    obj.pose({ walk: s.dist * stride, amp: clamp(s.moving / 3), ...extra });
+    obj.pose({ walk: g.dist * stride, amp: clamp(s.moving / 3), ...extra });
     return s;
   }
 
@@ -398,7 +451,8 @@ export class Director {
 
     const endCard = t >= 33.0;
     const domeOn = t >= 30.7333 && !endCard;
-    const cabinsOn = t >= 30.8667 && !endCard;
+    // File 927 (t = 926/30). The previous threshold sat just past that frame, so the town popped one frame late.
+    const cabinsOn = t >= 30.85 && !endCard;
     const wallOn = t >= 31.2 && !endCard;
     const covered = t >= 31.12;
     const townOn = domeOn;
@@ -533,7 +587,8 @@ export class Director {
     const orangeOn = t > 16.3 && t < 30.78;
     const fireO = ramp(t, 21.05, 21.42);
     const burnO = ramp(t, 21.8, 22.1333);
-    const vanO = ramp(t, 22.15, 22.95);
+    // The frost banks cross their threshold together. Starting the vanish here puts that step inside the burn, on the reference's loud frames, instead of one frame after it.
+    const vanO = ramp(t, 21.85, 22.95);
     const frozen = smooth(ramp(t, 23.5333, 23.7333));
     this.orangeFence.update({ hidden: !orangeOn || t >= 23.0, burn: burnO, burnAt: ORANGE_HIT, vanish: vanO });
     if (fireO > 0 && t < 23) this.fenceFire(this.orangeFence, fireO, vanO, t, {
@@ -589,7 +644,11 @@ export class Director {
     const aimMain = Math.max(pulse(t, 2.45, 4.4, 0.15, 0.3), pulse(t, 12.85, 14.3, 0.15, 0.2), pulse(t, 24.75, 29, 0.15, 0.2));
     const cheer = Math.max(pulse(t, 5.5, 6.6, 0.15, 0.15) * 0.6, pulse(t, 29.1, 30.7, 0.15, 0.1) * (0.6 + 0.4 * Math.sin(osc * 14)));
     this.main.visible = peopleOn;
+    // The gate and loot holds step the gait on the reference's loud frames. Position stays smooth.
+    const gaitPhase = t >= 9.55 && t < 10.05 ? 2 : t >= 8.6 ? 1 : 0;
+    const gait = (t >= 6.9 && t < 10.05) ? steppedClock(t, gaitPhase) : null;
     const ms = this.placeWalker(this.main, mainPath, t, {
+      clock: gait,
       extra: { aim: aimMain, gun: (t > 2.4 && t < 4.5) || (t > 12.6 && t < 14.4) || (t > 24.7 && t < 29.05), cheer, haul: carryMain > 0 ? 0.65 : (t < 0.87 ? 1 : 0) },
     });
     const fightUp = smooth(ramp(t, 12.15, 12.4)) * (1 - smooth(ramp(t, 15.85, 16.25)));
@@ -626,7 +685,8 @@ export class Director {
     const charge = pulse(t, 9.3, 9.75, 0.08, 0.1);
     this.bear1.position.set(b1.x, 0, b1.z);
     this.bear1.rotation.y = bear1Path.heading(t, 0.18);
-    this.bear1.pose({ walk: b1.dist * 1.5 + osc * 2 * rear1, amp: clamp(b1.moving / 3) + rear1 * 0.5, rear: rear1, roar: Math.max(rear1, charge) });
+    const b1g = (t >= 8.6 && t < 10.05) ? bear1Path.at(steppedClock(t, t >= 9.55 ? 2 : 1)) : b1;
+    this.bear1.pose({ walk: b1g.dist * 1.5 + osc * 2 * rear1, amp: clamp(b1.moving / 3) + rear1 * 0.5, rear: rear1, roar: Math.max(rear1, charge) });
     // Frame 420 is this rear. The standing fight size stays; only this pulse comes down.
     const rearFit = smooth(ramp(t, 13.78, 13.95)) * (1 - smooth(ramp(t, 14.12, 14.28)));
     this.bear1.scale.setScalar(1 - 0.14 * rearFit);
@@ -639,7 +699,11 @@ export class Director {
     this.bear2.visible = b2On;
     this.bear2.position.set(balled ? B2[0] : b2.x, 0, balled ? B2[1] : b2.z);
     this.bear2.rotation.y = balled ? 0.4 : bear2Path.heading(t, 0.18);
-    const attack2 = t < 21.4 ? 0.12 + 0.08 * Math.sin(osc * 9) + pulse(t, 18.3, 18.9, 0.15, 0.15) * 0.75 + pulse(t, 21.05, 21.4, 0.1, 0.1) * 0.5 : pulse(t, 22.4, 23.15, 0.15, 0.1) * 0.6;
+    const burnFrame = Math.round(t * 30) + 1;
+    const burnStep = t >= 21.5 && t < 22.35 && burnFrame % 3 === (burnFrame < 663 ? 0 : 1) ? 0.28 : 0;
+    const attack2 = t < 21.4
+      ? 0.12 + 0.08 * Math.sin(osc * 9) + pulse(t, 18.3, 18.9, 0.15, 0.15) * 0.75 + pulse(t, 21.05, 21.4, 0.1, 0.1) * 0.5
+      : burnStep + pulse(t, 21.7, 23.15, 0.45, 0.15) * 0.35;
     const curl = balled ? backOut(ramp(t, 25.52, 25.72)) : 0;
     this.bear2.pose({
       walk: b2.dist * 1.4 + osc * 3,
@@ -794,15 +858,16 @@ export class Director {
     this.town.children.forEach((ch, i) => {
       if (!ch.userData.baseScale) ch.userData.baseScale = ch.scale.clone();
       const show = i === 0 ? wallOn : i === 1 ? domeOn : cabinsOn;
-      const k = i === 0 ? smooth(ramp(t, 31.2, 31.45)) : i === 1 ? smooth(ramp(t, 30.7333, 31.15)) : smooth(ramp(t, 30.8667, 31.12));
+      const k = i === 0 ? smooth(ramp(t, 31.2, 31.45)) : i === 1 ? smooth(ramp(t, 30.7333, 30.96)) : smooth(ramp(t, 30.84, 30.98));
       ch.visible = show && k > 0.02;
       const s = ch.userData.baseScale;
       const kk = Math.max(0.04, k);
       ch.scale.set(s.x * kk, s.y * kk, s.z * kk);
       if (ch.userData.winMat) ch.userData.winMat.color.setHex(0xfff0bc);
     });
-    const townGround = t >= 30.9 && !endCard;
-    this.lightTown.intensity = townGround ? 40 : 0;
+    const groundK = smooth(ramp(t, 30.8333, 30.88));
+    const townGround = groundK > 0.04 && !endCard;
+    this.lightTown.intensity = endCard ? 0 : 40 * groundK;
     this.lightTown.decay = 1;
     if (wallOn) {
       for (let i = 0; i < 8; i++) {
@@ -816,10 +881,10 @@ export class Director {
       }
     }
     this.patchTown.visible = townGround;
-    this.patchTown.scale.setScalar(20.5);
+    this.patchTown.scale.setScalar(20.5 * Math.max(groundK, 0.05));
     this.glowTown.visible = townGround;
-    this.glowTown.scale.setScalar(13);
-    this.glowTown.material.opacity = 0.5;
+    this.glowTown.scale.setScalar(13 * Math.max(groundK, 0.05));
+    this.glowTown.material.opacity = 0.5 * groundK;
     this.trees.visible = !endCard;
     if (townOn) {
       // One wide wash from frame 929. It grows through the zoom and holds past frame 960.

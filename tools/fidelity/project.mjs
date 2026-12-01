@@ -11,6 +11,27 @@ const block = src.slice(src.indexOf('const F ='), src.indexOf('const woodKeys'))
 const factory = new Function('Path', 'D2R', `${block}; return { F, RC, RF, RED_R, BLUE_R, RACK, O, ORANGE_R, T, B1, B2, mainPath, h1Path, h2Path, redPath, bear1Path, bear2Path };`);
 const world = factory(Path, D2R);
 
+const STEP = {
+  s2: [0, 0.1146, 0.1979, 0.2812, 0.4167, 0.4948, 0.5781, 0.7031, 0.776, 0.8385, 0.9427, 1],
+  s3: [0, 0.0729, 0.1215, 0.1741, 0.2591, 0.3158, 0.3725, 0.4696, 0.5304, 0.5911, 0.6923, 0.753, 0.8097, 0.9028, 0.9514, 1],
+  s4: [0, 0.0645, 0.1694, 0.2258, 0.2823, 0.371, 0.4194, 0.4677, 0.5484, 0.5968, 0.6532, 0.7339, 0.7823, 0.8306, 0.9113, 0.9597, 1],
+  s5a: [0, 0.0374, 0.0981, 0.1449, 0.1916, 0.2523, 0.285, 0.3178, 0.3645, 0.3925, 0.4159, 0.4533, 0.4813, 0.5093, 0.5561, 0.5841, 0.6121, 0.6589, 0.6916, 0.7243, 0.7757, 0.8084, 0.8411, 0.9019, 0.9346, 0.9673, 1],
+  s5b: [0, 0.0915, 0.1479, 0.2042, 0.2958, 0.3451, 0.4014, 0.5, 0.5634, 0.6268, 0.7465, 0.8169, 0.8873, 1],
+  s6: [0, 0.07, 0.21, 0.45, 0.61, 0.73, 0.83, 0.91, 0.95, 0.97, 0.982, 0.988, 0.992, 1],
+  s11: [0, 0.0615, 0.1077, 0.159, 0.2154, 0.3128, 0.3744, 0.4359, 0.5231, 0.5846, 0.6462, 0.7282, 0.7795, 0.8256, 0.8872, 0.9231, 0.9538, 1],
+  s12a: [0, 0.1282, 0.2564, 0.4615, 0.5897, 0.7436, 1],
+  s12b: [0, 0.2692, 0.5385, 1],
+  s12c: [0, 0.0796, 0.1681, 0.3097, 0.4159, 0.531, 0.708, 0.8319, 0.9646, 1],
+  town: [0, 0.05, 0.11, 0.18, 0.25, 0.28, 0.31, 0.34, 0.37, 0.46, 0.57, 0.69, 0.81, 0.92, 1],
+};
+
+function stepEase(raw, c) {
+  const n = c.length - 1;
+  const x = Math.min(1, Math.max(0, raw)) * n;
+  const i = Math.min(n - 1, Math.floor(x));
+  return c[i] * (1 - (x - i)) + c[i + 1] * (x - i);
+}
+
 function shaped(raw, name) {
   if (name === 'cut') return raw >= 1 ? 1 : 0;
   if (name === 'linear') return raw;
@@ -19,12 +40,7 @@ function shaped(raw, name) {
   if (name === 'in15') return Math.pow(raw, 1.35);
   if (name === 'out2') return 1 - (1 - raw) * (1 - raw);
   if (name === 'soft') return (1 - (1 - raw) * (1 - raw)) * 0.4 + smooth(raw) * 0.6;
-  if (name === 'town') {
-    const c = [0, 0.09, 0.19, 0.295, 0.395, 0.45, 0.505, 0.565, 0.605, 0.66, 0.722, 0.788, 0.853, 0.933, 1];
-    const x = Math.min(1, Math.max(0, raw)) * 14;
-    const i = Math.min(13, Math.floor(x));
-    return c[i] * (1 - (x - i)) + c[i + 1] * (x - i);
-  }
+  if (STEP[name]) return stepEase(raw, STEP[name]);
   if (name === 'start') return (1 - (1 - raw) * (1 - raw)) * 0.45 + smooth(raw) * 0.55;
   if (name === 'in12') return Math.pow(raw, 1.3);
   if (name === 'whip') return raw * 0.4 + smooth(raw) * 0.6;
