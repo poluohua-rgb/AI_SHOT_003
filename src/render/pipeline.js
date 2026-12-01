@@ -8,15 +8,15 @@ import { BokehPass } from 'three/examples/jsm/postprocessing/BokehPass.js';
 import { GRADE_KEYS } from './grade-keys.js';
 
 /**
- * Frozen render baseline v1.
- * AgX tone mapping, exposure 1.12, half-float MSAA beauty, bloom on HDR highlights,
+ * Frozen render baseline v2.
+ * AgX tone mapping, exposure 1.08, half-float MSAA beauty, bloom on HDR highlights,
  * a display-space grade, then a mild depth of field focused on the camera target.
  * Every pass is a function of the current frame only.
  */
 export const RENDER_BASELINE = Object.freeze({
-  version: 1,
+  version: 2,
   toneMapping: 'AgX',
-  exposure: 1.02,
+  exposure: 1.08,
   bloom: { strength: 0.16, radius: 0.35, threshold: 2.2 },
   dof: { aperture: 0.00028, maxblur: 0.012 },
 });
@@ -47,7 +47,7 @@ const GradeShader = {
     varying vec2 vUv;
     void main() {
       vec3 x = texture2D(tDiffuse, vUv).rgb;
-      x *= vec3(1.0, 1.005, 1.035);
+      x *= vec3(1.0, 1.01, 1.05);
       x = (x - 0.5) * contrast + 0.5;
       float l = dot(x, vec3(0.2126, 0.7152, 0.0722));
       x = mix(vec3(l), x, saturation);

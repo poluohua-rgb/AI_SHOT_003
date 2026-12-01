@@ -288,7 +288,7 @@ export class Fence {
         const dir = p.a + (p.r3 - 0.5) * 2.4;
         _e.set(Math.sin(dir) * lean, 0, -Math.cos(dir) * lean);
         _q.setFromEuler(_e);
-        const w = 1 - 0.65 * burnt;
+        const w = 1 + burnt * (0.1 + 0.2 * p.r2);
         _s.set(w, p.h * (1 + burnt * (p.r2 * 0.5 - 0.05)) * sink, w);
       } else {
         _q.identity();

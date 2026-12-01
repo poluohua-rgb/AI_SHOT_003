@@ -86,7 +86,7 @@ export class Director {
     this.camera = new THREE.PerspectiveCamera(FOV, 720 / 900, 1, 800);
     attachSky(renderer, scene);
 
-    scene.add(new THREE.HemisphereLight(0xe7f1fb, 0x9eb4d6, 0.7));
+    scene.add(new THREE.HemisphereLight(0xe7f1fb, 0xb4c6e4, 1.05));
     const sun = (this.sun = new THREE.DirectionalLight(0xfff8f0, 3.35));
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -168,18 +168,8 @@ export class Director {
     ].map(([x, z, ry]) => {
       const c = add(makeCabin({ style: 'gold', w: 4.0, d: 3.2 }), O[0] + x, O[1] + z);
       c.rotation.y = ry;
-      c.scale.setScalar(0.85);
+      c.scale.setScalar(0.74);
       return c;
-    });
-    this.snowRoofs = this.cabinsO.map((c) => {
-      const s = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.22, 3.9), lam(0xf4f8ff));
-      s.position.copy(c.position);
-      s.position.y = 2.95 * 0.85;
-      s.rotation.y = c.rotation.y;
-      s.userData.k = 0.66;
-      s.castShadow = true;
-      scene.add(s);
-      return s;
     });
     this.orangeFolk = [0, 1, 2, 3].map(() => add(makeSurvivor({ color: 0xd2452f, scale: 0.75, legs: 0x5a2a22 })));
 
@@ -221,18 +211,19 @@ export class Director {
     const bigF = makeBigFurnace();
     bigF.scale.set(0.8, 1.2, 0.8);
     this.town.add(bigF);
-    const ring = (n, r, off) => {
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2 + off;
-        const c = makeCabin({ style: 'blue', roof: 'town', w: 3.8 + hash(i * 3 + r) * 1.4, d: 3.0 + hash(i * 7 + r) * 0.8 });
-        c.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
-        c.rotation.y = hash(i * 13 + r) * 6;
-        c.scale.setScalar(0.66);
-        this.town.add(c);
-      }
-    };
-    ring(8, 7.8, 0.3);
-    ring(15, 14.2, 0.1);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + 0.35;
+      const r = 11.4 + hash(i * 5.1) * 2.6;
+      const c = makeCabin({
+        style: 'blue', roof: 'town',
+        w: 3.1 + hash(i * 3.3) * 1.7,
+        d: 2.3 + hash(i * 7.7) * 1.1,
+      });
+      c.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+      c.rotation.y = a + Math.PI + (hash(i * 13) - 0.5) * 0.8;
+      c.scale.setScalar(0.78 + hash(i * 9.4) * 0.14);
+      this.town.add(c);
+    }
     this.glowTown = add(makeGroundGlow(0xff8a30), 0, 0, 0.06);
 
     /* end card set */
@@ -383,10 +374,11 @@ export class Director {
       if (t < 11.3) glow.add(F[0], 0.8, F[1], 3.4 * fireLevel + 0.6, 0xff8a2a, 0.75);
       else if (t < 11.55) glow.add(F[0], 0.5, F[1], 3.2, 0xff8a2a, 0.8);
       else if (!f2) {
-        glow.add(F[0], 3.1, F[1], 3.0, 0xffb23a, 0.8 * furnaceIn);
+        const mouth = 2.58 * this.furnace.scale.y + 0.2;
+        glow.add(F[0], mouth, F[1], 3.0, 0xffb23a, 0.8 * furnaceIn);
         for (let i = 0; i < 14; i++) {
           const ph = (osc * (0.7 + hash(i) * 0.6) + hash(i * 3)) % 1;
-          glow.add(F[0] + (hash(i * 7) - 0.5) * 1.6 + ph * 0.6, 3.1 + ph * 2.6, F[1] + (hash(i * 9) - 0.5) * 1.2, 0.22, 0xffc04a, 1 - ph);
+          glow.add(F[0] + (hash(i * 7) - 0.5) * 1.6 + ph * 0.6, mouth + ph * 2.6, F[1] + (hash(i * 9) - 0.5) * 1.2, 0.22, 0xffc04a, 1 - ph);
         }
       } else glow.add(F[0], 1.2, F[1], 7, 0xff3a22, 0.55);
       // furnace arrival burst
@@ -477,14 +469,13 @@ export class Director {
     this.cabinsO.forEach((c, i) => {
       c.visible = orangeOn;
       c.userData.winMat.color.setRGB(1, 0.83, 0.42).multiplyScalar(lerp(1, 0.25, frozen));
-      this.snowRoofs[i].visible = orangeOn && frozen > 0.02;
-      this.snowRoofs[i].scale.set(0.85, Math.max(0.01, frozen) * 0.85, 0.85);
     });
     if (orangeOn && warm > 0.05) {
-      glow.add(O[0], 2.7, O[1], 2.6, 0xffb23a, 0.8 * warm);
+      const mouth = 2.58 * this.furnaceO.scale.y + 0.2;
+      glow.add(O[0], mouth, O[1], 2.6, 0xffb23a, 0.8 * warm);
       for (let i = 0; i < 5; i++) {
         const ph = (osc * 0.5 + i / 5) % 1;
-        puff.add(O[0] + ph * 1.8, 3 + ph * 3.2, O[1] - ph * 0.6, 1.2 + ph * 1.8, 0xf2f2f6, 0.6 * (1 - ph) * warm);
+        puff.add(O[0] + ph * 1.8, mouth + 0.3 + ph * 3.2, O[1] - ph * 0.6, 1.2 + ph * 1.8, 0xf2f2f6, 0.6 * (1 - ph) * warm);
       }
     }
     this.orangeFolk.forEach((p, i) => {
@@ -720,7 +711,10 @@ export class Director {
   fenceFire(fence, front, vanish, t) {
     const osc = this.osc;
     const { glow, puff } = this;
-    fence.fire(front).forEach(([x, z, flame, charred, r], i) => {
+    const posts = fence.fire(front);
+    const step = Math.max(1, Math.ceil(posts.length / 42));
+    posts.forEach(([x, z, flame, charred, r], i) => {
+      if (i % step !== 0) return;
       if (flame > 0.02) {
         const fl = 0.85 + 0.25 * Math.sin(osc * 30 + r * 20);
         puff.add(x, 0.75, z, 1.9, 0xf2340a, 0.9 * flame);
