@@ -518,7 +518,17 @@ export function makeSurvivor({ color = PAL.parka, scale = 1, beard = false, legs
     return r;
   });
 
-  body.scale.set(1.06, 1.04, 1.06);
+  // Reference f0420 riflemen: recruits are taller and slimmer than the chief, with smaller heads.
+  if (recruit) {
+    body.scale.set(1.0, 1.16, 1.0);
+    const hk = 0.84;
+    for (const c of head.children) {
+      c.position.multiplyScalar(hk);
+      c.scale.multiplyScalar(hk);
+      c.position.y /= 1.16 / 1.04;
+      c.scale.y /= 1.16 / 1.04;
+    }
+  } else body.scale.set(1.06, 1.04, 1.06);
   root.scale.setScalar(scale);
   const parts = { body, torso, legL, legR, armL, armR, head, rifle, stack, planks, rails };
   root.userData = parts;
@@ -614,7 +624,7 @@ export function makeBear({ armored = false, scale = 0.8 } = {}) {
   const dark = lam(0x22222a);
   // Armoured bear: scales on back and flanks only; legs, head and snout are smooth cool-grey fur.
   const soft = armored && baked ? texMat('bear_belly', { repeat: [2, 2], fallback: 0x9aa3ba }) : fur;
-  const legGeo = new THREE.CylinderGeometry(0.42, 0.36, 1.3, 8).translate(0, -0.65, 0);
+  const legGeo = new THREE.CylinderGeometry(armored ? 0.48 : 0.44, armored ? 0.42 : 0.38, 1.3, 8).translate(0, -0.65, 0);
 
   const hind = [-0.62, 0.62].map((x) => {
     const l = M(legGeo, soft, x, 1.3, -1.15);
@@ -624,37 +634,47 @@ export function makeBear({ armored = false, scale = 0.8 } = {}) {
 
   const tilt = G(0, 1.3, -1.1);
   inner.add(tilt);
-  const torso = M(new THREE.SphereGeometry(1, 12, 9), fur, 0, 0.42, 1.2);
-  torso.scale.set(1.08, 1.02, 1.95);
+  // Reference f0240/f0420/f0736: a long smooth body carried high on thick legs (belly at about 40 % of the
+  // shoulder height) and a small head; the armoured bear is broader and taller through the chest.
+  const T = armored ? { w: 1.24, h: 1.12, y: 0.5 } : { w: 1.08, h: 0.9, y: 0.56 };
+  const torso = M(new THREE.SphereGeometry(1, 12, 9), fur, 0, T.y, 1.2);
+  torso.scale.set(T.w, T.h, 1.95);
   tilt.add(torso);
-  const hump = M(new THREE.SphereGeometry(0.88, 10, 8), fur, 0, 0.78, 2.0);
+  const hump = M(new THREE.SphereGeometry(0.88, 10, 8), fur, 0, T.y + 0.3, 2.0);
+  hump.scale.set(T.w * 0.92, armored ? 1.05 : 0.9, 1);
   tilt.add(hump);
-  const rump = M(new THREE.SphereGeometry(0.95, 10, 8), fur, 0, 0.42, 0.0);
+  const rump = M(new THREE.SphereGeometry(0.95, 10, 8), fur, 0, T.y, 0.0);
+  rump.scale.set(T.w * 0.95, T.h * 0.95, 1);
   tilt.add(rump);
-  const tail = M(new THREE.SphereGeometry(0.2, 6, 5), soft, 0, 0.75, -0.9);
+  const tail = M(new THREE.SphereGeometry(0.2, 6, 5), soft, 0, T.y + 0.3, -0.9);
   tilt.add(tail);
 
   const head = G(0, 0.62, 3.0);
   tilt.add(head);
+  const hs = G(0, armored ? -0.12 : -0.02, 0.05);
+  hs.scale.setScalar(armored ? 0.78 : 0.8);
+  head.add(hs);
   const skull = M(new THREE.SphereGeometry(0.54, 14, 10), soft, 0, 0, 0.1);
-  skull.scale.set(0.95, 0.9, 1.15);
-  head.add(skull);
-  const snout = M(new THREE.CylinderGeometry(0.21, 0.34, 0.68, 10), soft, 0, -0.14, 0.8);
+  skull.scale.set(0.92, 0.86, 1.2);
+  hs.add(skull);
+  const snout = M(new THREE.CylinderGeometry(0.2, 0.32, 0.8, 10), soft, 0, -0.14, 0.86);
   snout.rotation.x = Math.PI / 2;
-  head.add(snout);
-  head.add(M(new THREE.SphereGeometry(0.11, 8, 6), dark, 0, -0.1, 1.15));
-  for (const x of [-0.36, 0.36]) {
-    head.add(M(new THREE.SphereGeometry(0.12, 8, 6), soft, x, 0.42, -0.02));
-    const eye = M(new THREE.SphereGeometry(0.05, 6, 5), dark, x * 0.6, 0.14, 0.58);
+  hs.add(snout);
+  hs.add(M(new THREE.SphereGeometry(0.11, 8, 6), dark, 0, -0.1, 1.27));
+  for (const x of [-0.34, 0.34]) {
+    const ear = M(new THREE.SphereGeometry(0.1, 8, 6), soft, x, 0.38, -0.06);
+    ear.scale.set(1, 0.85, 0.6);
+    hs.add(ear);
+    const eye = M(new THREE.SphereGeometry(0.05, 6, 5), dark, x * 0.6, 0.14, 0.6);
     eye.castShadow = false;
-    head.add(eye);
+    hs.add(eye);
   }
   if (armored) {
     // Spine ridge sitting on the torso / rump / hump surfaces.
     const top = (z) => Math.max(
-      0.42 + 1.02 * Math.sqrt(Math.max(0, 1 - ((z - 1.2) / 1.95) ** 2)),
-      0.42 + Math.sqrt(Math.max(0, 0.95 ** 2 - z * z)),
-      0.78 + Math.sqrt(Math.max(0, 0.88 ** 2 - (z - 2.0) ** 2)),
+      T.y + T.h * Math.sqrt(Math.max(0, 1 - ((z - 1.2) / 1.95) ** 2)),
+      T.y + T.h * 0.95 * Math.sqrt(Math.max(0, 1 - (z / 0.95) ** 2)),
+      T.y + 0.3 + 1.05 * Math.sqrt(Math.max(0, 0.88 ** 2 - (z - 2.0) ** 2)),
     );
     for (let i = 0; i < 7; i++) {
       const z = -0.7 + i * 0.36;
@@ -663,9 +683,9 @@ export function makeBear({ armored = false, scale = 0.8 } = {}) {
       tilt.add(spike);
     }
   }
-  const jaw = M(new THREE.BoxGeometry(0.32, 0.1, 0.55), lam(0x7a2a2a), 0, -0.36, 0.88);
+  const jaw = M(new THREE.BoxGeometry(0.32, 0.1, 0.55), lam(0x7a2a2a), 0, -0.36, 0.95);
   jaw.visible = false;
-  head.add(jaw);
+  hs.add(jaw);
 
   const front = [-0.64, 0.64].map((x) => {
     const l = M(legGeo, soft, x, 0.05, 2.25);
@@ -770,14 +790,14 @@ export function makeFurnace() {
   // diameter) over a glowing fire chamber.
   const S = 0.88;
   // the hearth stones are lit by the fire inside them, hence the warm albedo and emissive (reference f0880 reads ~#bd7c45)
-  const stone = texMat('stones', { repeat: [1, 1], color: 0xf4b450, emissive: 0x5a3004, fallback: 0x6f6068, shared: false });
+  const stone = texMat('stones', { repeat: [1, 1], color: 0xf0a038, emissive: 0x7a3a04, fallback: 0x6f6068, shared: false });
   const hearth = [];
   // Reference f0365-f0880: the barrel floats on a wide ring of pillow-shaped stone struts; from the raised
   // camera the fire chamber inside the ring glows orange around the barrel's foot and through the arched
   // openings between the stones, with log ends silhouetted in it.
-  // Deep orange rather than full-brightness: tone mapping and bloom wash bright glow colours to cream.
-  const glowMat = basic(0xe0500c, { fog: false, side: THREE.DoubleSide });
-  const coreMat = basic(0xffb040, { fog: false });
+  // No blue in the glow colours: under AgX and bloom any blue component turns the fire cream.
+  const glowMat = basic(0xff4a00, { fog: false, side: THREE.DoubleSide });
+  const coreMat = basic(0xffb000, { fog: false });
   // no solid course: a glowing chamber floor and wall sit inside the stone ring and show through its gaps
   const chamber = new THREE.Mesh(new THREE.CylinderGeometry(1.34 * S, 1.34 * S, 0.06, 16), glowMat);
   chamber.position.y = 0.03;
@@ -788,16 +808,21 @@ export function makeFurnace() {
   const core = new THREE.Mesh(new THREE.CylinderGeometry(0.98 * S, 0.98 * S, 0.02, 16), coreMat);
   core.position.y = 0.07;
   g.add(core);
-  const logMat = lam(0x3a2426);
-  for (let i = 0; i < 4; i++) {
-    const log = M(new THREE.CylinderGeometry(0.06, 0.06, 2.3 * S, 6), logMat, 0, 0.14 + (i % 2) * 0.05, 0);
-    log.rotation.set(Math.PI / 2, 0, (i / 4) * Math.PI + 0.2);
-    g.add(log);
+  // Reference f0880: logs radiate from the core and their ends poke out through the arches.
+  const logMat = lam(0x5a2a1c, { emissive: 0x3a1004 });
+  const logGeo = new THREE.CylinderGeometry(0.075, 0.075, 1.25 * S, 6).rotateZ(Math.PI / 2);
+  for (let i = 0; i < 7; i++) {
+    const spoke = G(0, 0.13, 0);
+    spoke.rotation.y = -(((i + 0.5) / 7) * Math.PI * 2 + 0.2);
+    const log = M(logGeo, logMat, 1.05 * S, 0, 0);
+    log.rotation.z = 0.08;
+    spoke.add(log);
+    g.add(spoke);
   }
   // Reference f0880: seven tall box-arch stones with firelit tops stand around the chamber, the wide
   // arches between them open onto the glow.
   const N = 7;
-  const capStone = texMat('stones', { repeat: [1, 1], color: 0xffd49a, emissive: 0x8a4a14, fallback: 0x9a8070, shared: false });
+  const capStone = texMat('stones', { repeat: [1, 1], color: 0xffc070, emissive: 0xa05010, fallback: 0x9a8070, shared: false });
   const slabGeo = new THREE.BoxGeometry(0.9 * S, 0.55, 0.4 * S).translate(0, 0.275, 0);
   const capGeo = new THREE.CylinderGeometry(0.45 * S, 0.45 * S, 0.4 * S, 10, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI / 2);
   for (let i = 0; i < N; i++) {
@@ -813,8 +838,8 @@ export function makeFurnace() {
   }
   // Glow follows the furnace's existing heat state: the director hides the molten mouth when a furnace is
   // smashed or cold, and the chamber and the firelight on the stones go out with it.
-  const lit = new THREE.Color(0xe0500c);
-  const litCore = new THREE.Color(0xffb040);
+  const lit = new THREE.Color(0xff4a00);
+  const litCore = new THREE.Color(0xffb000);
   const cold = new THREE.Color(0x2a1c20);
   const barrel = G(0, 0.5, 0);
   barrel.scale.setScalar(S);
@@ -867,8 +892,9 @@ export function makeFurnace() {
     const hot = melt.visible;
     glowMat.color.copy(hot ? lit : cold);
     coreMat.color.copy(hot ? litCore : cold);
-    if (stone.emissive) stone.emissive.setHex(hot ? 0x5a3004 : 0x000000);
-    if (capStone.emissive) capStone.emissive.setHex(hot ? 0x8a4a14 : 0x000000);
+    if (stone.emissive) stone.emissive.setHex(hot ? 0x7a3a04 : 0x000000);
+    if (capStone.emissive) capStone.emissive.setHex(hot ? 0xa05010 : 0x000000);
+    logMat.emissive.setHex(hot ? 0x3a1004 : 0x000000);
   };
   for (const m of [chamber, wall, core, ...hearth]) m.onBeforeRender = heat;
   g.userData = { barrel, melt, melt2, glowMat };
