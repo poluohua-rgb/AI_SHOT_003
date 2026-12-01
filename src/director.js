@@ -32,12 +32,16 @@ const B2 = [5.4, -13.2]; // where the armoured bear is fought
 const E = [400, 0]; // end-card set
 const MAIN_S = 1.1;
 const HELP_S = 0.82;
+// On-screen size. The layout projector divides by the old scales (1.02 and 1.25).
+const BEAR1_S = 1.53;
+const BEAR2_S = 1.55;
+const FIGHT_S = 1.55;
 const face = (from, to) => Math.atan2(to[0] - from[0], to[1] - from[1]);
 
 const mainPath = new Path([
-  [0.1, -6.0, -7.42], [0.5, -3.49, -8.11], [0.8, -3.4, -8.2, Math.PI], [2.1, -3.4, -8.2], [2.4, -0.9, -4.5, -0.4], [3.2, -0.9, -4.5],
-  [3.65, -3.3, -8.3, -0.75], [6.65, -3.3, -8.3], [6.9, -7.0, -6.6], [7.05, -8.6, -8.2], [7.7, -13.0, -17.5, face([-13, -17.5], RACK)],
-  [8.75, -13.0, -17.5], [9.4, -8.6, -10.4], [9.6, -8.6, -8.2], [9.75, -7.0, -6.6], [10.15, -2.2, -5.4, face([-2.2, -5.4], F)], [11.5, -2.2, -5.4],
+  [0.1, -8.0, -10.8], [0.5, -3.49, -8.11], [0.8, -3.4, -8.2, Math.PI], [2.1, -3.4, -8.2], [2.4, -0.9, -4.5, -0.4], [3.2, -0.9, -4.5],
+  [3.65, -3.3, -8.3, -0.75], [6.65, -3.3, -8.3], [6.9, -7.0, -6.6],   [7.05, -8.6, -8.2], [7.7, -13.0, -17.5, face([-13, -17.5], RACK)],
+  [8.75, -13.0, -17.5], [9.35, -8.4, -8.8], [9.5, -7.7, -7.4], [9.65, -7.2, -6.8], [9.75, -7.0, -6.6], [10.15, -2.2, -5.4, face([-2.2, -5.4], F)], [11.5, -2.2, -5.4],
   [12.3, 0.4, -7.6, Math.PI], [12.55, 0.4, -7.7], [12.95, -4.6, -6.4, face([-4.6, -6.4], B1)], [14.6, -4.6, -6.4], [14.85, -6.6, -6.2], [15.05, -8.3, -7.9],
   [15.35, -8.2, -9.9, Math.PI], [16.3, -8.2, -9.9], [16.95, 1.7, -15.2, 1.45], [18.1, 1.7, -15.2], [18.4, 2.3, -11.8],
   [18.8, 0.9, -7.6, -1.35], [24.3, 0.9, -7.6], [24.7, 2.4, -9.2, face([2.4, -9.2], B2)], [29.4, 2.4, -9.2], [30, 2.9, -5.6, face([2.9, -5.6], F)], [40.1, 2.9, -5.6],
@@ -48,7 +52,7 @@ const h1Path = new Path([
   [18.85, 2.6, -7.4, -1.3], [24.3, 2.6, -7.4], [24.7, 4.6, -8.8, face([4.6, -8.8], B2)], [29.45, 4.6, -8.8], [30.05, 5.0, -4.3, face([5.0, -4.3], F)], [40.1, 5.0, -4.3],
 ]);
 const h2Path = new Path([
-  [12.1, -2.5, -0.2], [12.5, -0.9, -6.4, Math.PI], [12.65, -0.9, -6.4], [13.05, -3.4, -5.6, face([-3.4, -5.6], B1)], [14.7, -3.4, -5.6], [14.95, -6.5, -6.2], [15.15, -8.7, -8.1],
+  [12.1, -2.5, -0.2], [12.5, -0.9, -6.4, Math.PI], [12.65, -0.9, -6.4], [13.05, -0.4, -4.6, face([-0.4, -4.6], B1)], [14.7, -0.4, -4.6], [14.95, -6.5, -6.2], [15.15, -8.7, -8.1],
   [15.45, -6.4, -10.0, Math.PI], [16.3, -6.4, -10.0], [17.05, 3.0, -16.4, 1.45], [18.1, 3.0, -16.4], [18.54, 2.3, -11.8],
   [18.9, -0.6, -7.2, -1.3], [24.3, -0.6, -7.2], [24.7, 0.6, -9.3, face([0.6, -9.3], B2)], [29.5, 0.6, -9.3], [30.1, 1.2, -6.9, face([1.2, -6.9], F)], [40.1, 1.2, -6.9],
 ]);
@@ -58,7 +62,7 @@ const redPath = new Path([
 ]);
 const bear1Path = new Path([
   [0.1, -8.3, -30.5], [1.1, -7.1, -22.1, -0.5], [4.65, -7.1, -22.1], [5.1, -10.9, -16.8], [5.4, -10.9, -16.8],
-  [6.1, -10.2, -19.8], [6.85, -9.6, -21.8], [7.6, -9.25, -26.57], [8.1, -9.45, -26.07, -1.9], [8.7, -9.05, -25.57, 0],
+  [6.1, -10.2, -19.8], [6.85, -9.2, -25.2], [7.6, -8.6, -30.2], [8.1, -9.45, -26.07, -1.9], [8.7, -9.05, -25.57, 0],
   [9, -9.05, -24.97], [9.85, -8.6, -15.6], [10.1, B1[0], B1[1], face(B1, [-4.6, -6.4])], [10.7, B1[0], B1[1]],
   [11.4, -4.2, -12.6], [11.6, -4.2, -12.6], [11.9, -9.5, -15.5, face([-9.5, -15.5], F)], [12.366, -9.5, -15.5], [12.367, -4.4, -14.5, face([-4.4, -14.5], [0.4, -7.6])],
   [12.6, -4.4, -14.5], [12.95, B1[0], B1[1], face(B1, [-4.6, -6.4])], [40.1, B1[0], B1[1]],
@@ -117,6 +121,15 @@ export class Director {
     this.lightTower.color.set(0xffc080);
     this.lightTower.distance = 11;
     this.lightTower.position.y = 1.7;
+    // Cool fill on the chief's back while he stands at the fence (file 38). Not a sun change.
+    this.lightFill = new THREE.PointLight(0xd5deea, 0, 7, 2);
+    scene.add(this.lightFill);
+    // White flash on the armoured bear at the collapse. Short range so the camp stays on the sun.
+    this.lightFlash = new THREE.PointLight(0xfff2e4, 0, 6, 2);
+    scene.add(this.lightFlash);
+    // Warm fire on the armoured bear while the orange camp burns (frame 670). Per-shot only.
+    this.lightBurn = new THREE.PointLight(0xff6a22, 0, 10, 2);
+    scene.add(this.lightBurn);
 
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), snowGroundMaterial(1600));
     ground.rotation.x = -Math.PI / 2;
@@ -189,8 +202,8 @@ export class Director {
     this.h1 = add(makeSurvivor({ scale: 0.82 }));
     this.h2 = add(makeSurvivor({ scale: 0.82 }));
     this.red = add(makeSurvivor({ color: PAL.parkaRed, scale: 0.95, legs: 0x5a2a2a }));
-    this.bear1 = add(makeBear({ scale: 1.02 }));
-    this.bear2 = add(makeBear({ armored: true, scale: 1.25 }));
+    this.bear1 = add(makeBear({ scale: BEAR1_S }));
+    this.bear2 = add(makeBear({ armored: true, scale: BEAR2_S }));
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(1.5, 14, 10), this.bear2.userData.fur);
     this.ball.castShadow = true;
     scene.add(this.ball);
@@ -291,8 +304,9 @@ export class Director {
       : easeName === 'in15' ? Math.pow(raw, 1.35)
       : easeName === 'out2' ? 1 - (1 - raw) * (1 - raw)
       : easeName === 'soft' ? (1 - (1 - raw) * (1 - raw)) * 0.4 + smooth(raw) * 0.6
-      : easeName === 'town' ? raw * 0.7 + smooth(raw) * 0.3
-      : easeName === 'whip' ? raw * 0.48 + smooth(raw) * 0.52
+      : easeName === 'town' ? ((u) => (u * 0.35 + smooth(u) * 0.65) * 0.82 + raw * 0.18)(Math.min(1, raw * 1.55))
+      : easeName === 'start' ? (1 - (1 - raw) * (1 - raw)) * 0.45 + smooth(raw) * 0.55
+      : easeName === 'whip' ? raw * 0.62 + smooth(raw) * 0.38
       : easeName === 'out' ? easeOut(raw)
       : smooth(raw);
     const p = [0, 1, 2, 3, 4, 5].map((k) => lerp(a[k], b[k], shaped));
@@ -381,6 +395,7 @@ export class Director {
     this.cabins.forEach((c, i) => {
       c.visible = campOn && t > 11.6 + i * 0.02;
       c.scale.setScalar(Math.max(0.01, cabinIn));
+      if (c.userData.winMat) c.userData.winMat.color.setHex(0xffd98a);
     });
     this.glowBlue.visible = campOn;
     const gb = t < 11.3 ? 4.6 * (0.6 + 0.4 * fireLevel) : t < 11.55 ? 4 : 4.2;
@@ -390,10 +405,11 @@ export class Director {
     // Frame 592 looks down the near side of the barrel before the tower fill exists, so that face
     // was left at about #635053. A warm light on the camera side of the barrel lifts it.
     const barrelFill = t >= 18.55 && t < 19.95;
-    this.lightBlue.intensity = campOn ? (t < 11.55 ? 4 * Math.max(fireLevel, 0.35) : (barrelFill ? 14 : 8) * Math.max(furnaceIn, f2 ? 1 : 0)) : 0;
-    this.lightBlue.position.y = t < 11.55 ? 1.3 : barrelFill ? 1.8 : 2.5;
-    this.lightBlue.position.x = F[0];
-    this.lightBlue.position.z = F[1] + (barrelFill ? 1.25 : 0);
+    const byFire = t >= 2.3 && t < 3.4;
+    this.lightBlue.intensity = campOn ? (t < 11.55 ? (byFire ? 1.6 : 3.2) * Math.max(fireLevel, 0.35) : (barrelFill ? 10 : 8) * Math.max(furnaceIn, f2 ? 1 : 0)) : 0;
+    this.lightBlue.position.y = t < 11.55 ? 1.3 : barrelFill ? 1.6 : 2.5;
+    this.lightBlue.position.x = F[0] + (barrelFill ? 0.35 : 0);
+    this.lightBlue.position.z = F[1] + (barrelFill ? 0.7 : 0);
     this.lightBlue.color.setHex(0xff9440);
     const mouth = this.furnace.userData.melt?.material;
     const mouthCore = this.furnace.userData.melt2?.material;
@@ -534,7 +550,12 @@ export class Director {
     const ms = this.placeWalker(this.main, mainPath, t, {
       extra: { aim: aimMain, gun: (t > 2.4 && t < 4.5) || (t > 12.6 && t < 14.4) || (t > 24.7 && t < 29.05), cheer, haul: carryMain > 0 ? 0.65 : (t < 0.87 ? 1 : 0) },
     });
+    const fightUp = smooth(ramp(t, 12.15, 12.4)) * (1 - smooth(ramp(t, 15.85, 16.25)));
+    this.main.scale.setScalar(1 + (FIGHT_S - 1) * fightUp);
     this.main.setCarry(carryMain);
+    // Cool daylight on his back at the fence. The campfire is behind him and leaves the parka at #2b4364.
+    this.lightFill.intensity = t > 0.7 && t < 2.15 ? 7 : 0;
+    this.lightFill.position.set(ms.x + 0.4, 1.8, ms.z + 1.6);
     const helpersOn = peopleOn && t >= 11.96;
     const hs = [];
     [[this.h1, h1Path], [this.h2, h2Path]].forEach(([h, path], i) => {
@@ -544,7 +565,9 @@ export class Director {
         extra: { aim, gun: (t > 12.6 && t < 14.4) || (t > 24.7 && t < 29.05), cheer: pulse(t, 29.1, 30.7, 0.15, 0.1) * (0.6 + 0.4 * Math.sin(osc * 14 + i * 2)), haul: carryH > 0 ? 0.6 : 0 },
       });
       h.setCarry(carryH);
-      h.scale.setScalar(HELP_S * (t < 12.2 ? backOut(ramp(t, 11.96, 12.15)) || 0.01 : 1));
+      // Recruits are already taller in the constructor, so they grow less than the chief here.
+      const helpFight = 1 + (1.40 - 1) * fightUp;
+      h.scale.setScalar(HELP_S * helpFight * (t < 12.2 ? backOut(ramp(t, 11.96, 12.15)) || 0.01 : 1));
       hs.push(s);
     });
 
@@ -557,7 +580,7 @@ export class Director {
     const b1Alive = t < 14.16;
     this.bear1.visible = b1Alive;
     const b1 = bear1Path.at(t);
-    const rear1 = Math.max(pulse(t, 1.2, 1.4, 0.05, 0.06), pulse(t, 1.733, 1.967, 0.06, 0.07), pulse(t, 3.1, 3.4, 0.08, 0.08), pulse(t, 5.05, 5.4, 0.1, 0.1) * 0.5, pulse(t, 10.2, 10.55, 0.12, 0.15), pulse(t, 12.95, 13.5, 0.12, 0.15), pulse(t, 13.85, 14.2, 0.1, 0.05) * 0.6);
+    const rear1 = Math.max(pulse(t, 1.2, 1.4, 0.05, 0.06), pulse(t, 1.733, 1.967, 0.06, 0.07), pulse(t, 3.1, 3.4, 0.08, 0.08), pulse(t, 5.05, 5.4, 0.1, 0.1) * 0.5, pulse(t, 9.25, 9.7, 0.08, 0.1), pulse(t, 10.2, 10.55, 0.12, 0.15), pulse(t, 12.95, 13.5, 0.12, 0.15), pulse(t, 13.72, 14.28, 0.1, 0.08));
     this.bear1.position.set(b1.x, 0, b1.z);
     this.bear1.rotation.y = bear1Path.heading(t, 0.18);
     this.bear1.pose({ walk: b1.dist * 1.5 + osc * 2 * rear1, amp: clamp(b1.moving / 3) + rear1 * 0.5, rear: rear1, roar: rear1 });
@@ -575,12 +598,17 @@ export class Director {
     this.bear2.pose({
       walk: b2.dist * 1.4 + osc * 3,
       amp: dead2 > 0 || balled ? 0 : clamp(b2.moving / 3) + (t < 21.4 ? 0.2 : 0),
-      rear: dead2 > 0 || balled ? 0 : Math.max(0, attack2) + pulse(t, 24.55, 25.5, 0.15, 0.1) * 0.85,
+      rear: dead2 > 0 || balled ? 0 : Math.max(0, attack2) + pulse(t, 24.55, 25.5, 0.15, 0.1),
       roar: dead2 > 0.2 ? 0 : 1,
       lie: dead2,
       curl,
     });
     this.bear2.userData.fur.emissive.setRGB(deathFlash, deathFlash * 0.91, deathFlash * 0.45);
+    this.lightFlash.intensity = deathFlash * 46;
+    this.lightFlash.position.set(balled ? B2[0] : b2.x, 1.5, balled ? B2[1] : b2.z);
+    const burnLit = b2On && t >= 21.45 && t < 23.7;
+    this.lightBurn.intensity = burnLit ? 26 : 0;
+    this.lightBurn.position.set(b2.x + 2.6, 2.2, b2.z - 1.5);
     this.ball.visible = false;
     this.shield.visible = b2On && balled;
     if (balled) {
@@ -696,6 +724,7 @@ export class Director {
       const s = ch.userData.baseScale;
       const kk = Math.max(0.04, k);
       ch.scale.set(s.x * kk, s.y * kk, s.z * kk);
+      if (ch.userData.winMat) ch.userData.winMat.color.setHex(0xfff0bc);
     });
     const townGround = t >= 30.9 && !endCard;
     this.lightTown.intensity = townGround ? 40 : 0;

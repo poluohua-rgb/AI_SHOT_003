@@ -716,10 +716,16 @@ export function makeBear({ armored = false, scale = 0.8 } = {}) {
     const up = rear * (1 - lie) * (1 - curl);
     hind[0].rotation.x = s * 0.55 + up * 0.15 + curl * 0.9;
     hind[1].rotation.x = -s * 0.55 + up * 0.15 + curl * 0.9;
-    front[0].rotation.x = -s * 0.55 + up * (0.9 + 0.5 * Math.sin(walk * 1.7)) - curl * 1.3;
-    front[1].rotation.x = s * 0.55 + up * (0.9 - 0.5 * Math.sin(walk * 1.7)) - curl * 1.3;
-    tilt.rotation.x = -up * 1.15 + curl * 0.65 + c * 0.03;
-    head.rotation.x = up * 0.8 - roar * 0.35 * (1 - lie) - curl * 0.7 + s * 0.05;
+    // Rearing shows the chest. The long forelegs fold short against it instead of hanging to the snow.
+    front[0].rotation.x = -s * 0.55 * (1 - up) + up * 2.25 - curl * 1.3;
+    front[1].rotation.x = s * 0.55 * (1 - up) + up * 2.25 - curl * 1.3;
+    front[0].rotation.z = up * 0.42;
+    front[1].rotation.z = -up * 0.42;
+    const shortLeg = 1 - up * 0.46;
+    front[0].scale.set(1 + up * 0.18, shortLeg, 1 + up * 0.12);
+    front[1].scale.set(1 + up * 0.18, shortLeg, 1 + up * 0.12);
+    tilt.rotation.x = -up * 1.42 + curl * 0.65 + c * 0.03;
+    head.rotation.x = up * 0.42 - roar * 0.35 * (1 - lie) - curl * 0.7 + s * 0.05;
     head.rotation.y = Math.sin(walk * 0.5) * 0.12 * amp * (1 - lie);
     jaw.visible = roar > 0.3 && lie < 0.5;
     jaw.rotation.x = roar * 0.5;

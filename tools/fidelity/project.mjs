@@ -2,13 +2,13 @@
 // node tools/fidelity/project.mjs
 import * as THREE from 'three';
 import { readFileSync } from 'fs';
-import { Path, smooth, easeIn, easeOut, lerp } from '../../src/util.js';
+import { Path, smooth, easeIn, easeOut, lerp, ramp } from '../../src/util.js';
 import { CAMERA_KEYS, FOV } from '../../src/camera-keys.js';
 
 const D2R = Math.PI / 180;
 const src = readFileSync(new URL('../../src/director.js', import.meta.url), 'utf8');
 const block = src.slice(src.indexOf('const F ='), src.indexOf('const woodKeys'));
-const factory = new Function('Path', 'D2R', `${block}; return { F, RC, RED_R, BLUE_R, RACK, O, ORANGE_R, T, B1, B2, mainPath, h1Path, h2Path, redPath, bear1Path, bear2Path };`);
+const factory = new Function('Path', 'D2R', `${block}; return { F, RC, RF, RED_R, BLUE_R, RACK, O, ORANGE_R, T, B1, B2, mainPath, h1Path, h2Path, redPath, bear1Path, bear2Path };`);
 const world = factory(Path, D2R);
 
 function shaped(raw, name) {
@@ -19,8 +19,12 @@ function shaped(raw, name) {
   if (name === 'in15') return Math.pow(raw, 1.35);
   if (name === 'out2') return 1 - (1 - raw) * (1 - raw);
   if (name === 'soft') return (1 - (1 - raw) * (1 - raw)) * 0.4 + smooth(raw) * 0.6;
-  if (name === 'town') return raw * 0.7 + smooth(raw) * 0.3;
-  if (name === 'whip') return raw * 0.48 + smooth(raw) * 0.52;
+  if (name === 'town') {
+    const u = Math.min(1, raw * 1.55);
+    return (u * 0.35 + smooth(u) * 0.65) * 0.82 + raw * 0.18;
+  }
+  if (name === 'start') return (1 - (1 - raw) * (1 - raw)) * 0.45 + smooth(raw) * 0.55;
+  if (name === 'whip') return raw * 0.62 + smooth(raw) * 0.38;
   if (name === 'out') return easeOut(raw);
   return smooth(raw);
 }
@@ -114,6 +118,21 @@ function ring(cx, cz, r) {
 const round = (n) => Math.round(n * 10) / 10;
 
 // Standing heights in metres, from the model (chief ~2 m; bears are the back line, not reared).
+const BEAR1_S = Number((src.match(/const BEAR1_S = ([0-9.]+)/) || [])[1]);
+const BEAR2_S = Number((src.match(/const BEAR2_S = ([0-9.]+)/) || [])[1]);
+const FIGHT_S = Number((src.match(/const FIGHT_S = ([0-9.]+)/) || [])[1]);
+function sizeK(id, t) {
+  if (id === 'bear1') return BEAR1_S / 1.02;
+  if (id === 'bear2') return BEAR2_S / 1.25;
+  if (id === 'main' || id === 'h1' || id === 'h2') {
+    const up = smooth(ramp(t, 12.15, 12.4)) * (1 - smooth(ramp(t, 15.85, 16.25)));
+    // Recruits' constructor body is 1.16/1.04 tall, and the fight scale on them is 1.40, not FIGHT_S.
+    const body = id === 'main' ? 1 : 1.16 / 1.04;
+    const fight = id === 'main' ? FIGHT_S : 1.4;
+    return body * (1 + (fight - 1) * up);
+  }
+  return 1;
+}
 const H = { main: 2.05, h1: 1.68, h2: 1.68, red: 1.9, bear1: 1.7, bear2: 1.85 };
 // Length and width of the body on the ground, so a bear's on-screen box includes its length.
 const BODY = {
@@ -131,6 +150,13 @@ const CHECKS = [
   { shot: 'S4', file: 221, id: 'redcamp', ref: [16, 73, null, null] },
   { shot: 'S4', file: 221, id: 'bear1', ref: [50, 22, null, null] },
   { shot: 'S4', file: 221, id: 'rack', ref: [14, 58, null, null] },
+  { shot: 'S4', file: 221, id: 'fire', ref: [17, 75, null, null] },
+  { shot: 'S4', file: 240, id: 'bear1', ref: [50, 22, null, null] },
+  { shot: 'S4', file: 240, id: 'main', ref: [28, 72, null, null] },
+  { shot: 'S5', file: 286, id: 'main', ref: [48, 70, null, null] },
+  { shot: 'S5', file: 286, id: 'bear1', ref: [24, 22, null, null] },
+  { shot: 'S7', file: 420, id: 'bear1', ref: [30, 40, 27, 30], reared: true },
+  { shot: 'S7', file: 420, id: 'h1', ref: [null, null, 11, 14] },
   { shot: 'S6', file: 366, id: 'bluecamp', ref: [48, 61, null, null] },
   { shot: 'S6', file: 366, id: 'bear1', ref: [16, 26, null, null] },
   { shot: 'S7', file: 406, id: 'bear1', ref: [30, 43, 27, 25] },
@@ -139,6 +165,7 @@ const CHECKS = [
   { shot: 'S9', file: 511, id: 'bear2', ref: [60, 46, 30, 16] },
   { shot: 'S10', file: 593, id: 'furnace', ref: [31, 82, null, null] },
   { shot: 'S12', file: 737, id: 'bear2', ref: [null, null, 24, 28] },
+  { shot: 'S12', file: 751, id: 'bear2', ref: [null, null, 24, 28], reared: true },
   { shot: 'S12', file: 737, id: 'bluecamp', ref: [null, null, null, null] },
 ];
 
@@ -150,8 +177,9 @@ const paths = {
 function place(id, t, reared) {
   if (id === 'redcamp') return ring(world.RC[0], world.RC[1], world.RED_R);
   if (id === 'bluecamp') return ring(0, 0, world.BLUE_R);
-  if (id === 'rack') {
-    const p = project(world.RACK[0], 1.2, world.RACK[1]);
+  if (id === 'rack' || id === 'fire') {
+    const pnt = id === 'rack' ? world.RACK : world.RF;
+    const p = project(pnt[0], 1.2, pnt[1]);
     return { cx: round(p[0]), cy: round(p[1]) };
   }
   if (id === 'furnace') {
@@ -159,7 +187,15 @@ function place(id, t, reared) {
     return { cx: round(p[0]), cy: round(p[1]) };
   }
   const height = H[id] * (reared && id.startsWith('bear') ? 1.85 : 1);
-  return actor(paths[id], t, height, BODY[id]);
+  const box = actor(paths[id], t, height, BODY[id]);
+  const k = sizeK(id, t);
+  if (k !== 1 && box.h) {
+    const dh = box.h * (k - 1);
+    box.h = round(box.h * k);
+    box.cy = round(box.cy - dh / 2);
+    if (box.w) box.w = round(box.w * k);
+  }
+  return box;
 }
 
 const rows = CHECKS.map((c) => {
@@ -209,9 +245,190 @@ const shots = Object.entries(byShot).map(([id, s]) => ({
   size_err_h_pct_rms: rms(s.size),
 }));
 
-console.log(JSON.stringify({
-  note: 'Projected through the director camera. cx,cy,w are percent of frame width, h of frame height. err_px uses 720x900. Chief height is calibrated to the file-31 gap box.',
-  checks: rows,
-  paths: pathRows,
-  shots,
-}, null, 2));
+function report() {
+  return {
+    note: 'Projected through the director camera. cx,cy,w are percent of frame width, h of frame height. err_px uses 720x900. Chief height is calibrated to the file-31 gap box.',
+    checks: rows,
+    paths: pathRows,
+    shots,
+  };
+}
+
+function applyPose(pose) {
+  const [tx, tz, dist, pitch, yaw = 0] = pose;
+  const ph = pitch * D2R;
+  const yw = yaw * D2R;
+  cam.position.set(tx + dist * Math.sin(yw) * Math.cos(ph), dist * Math.sin(ph), tz + dist * Math.cos(yw) * Math.cos(ph));
+  cam.up.set(0, 1, 0);
+  cam.lookAt(tx, 0, tz);
+  cam.updateMatrixWorld();
+}
+
+function standAt(x, z, height, body) {
+  if (!body) {
+    const feet = project(x, 0.05, z);
+    const head = project(x, height, z);
+    return { cx: (feet[0] + head[0]) / 2, cy: (feet[1] + head[1]) / 2, h: Math.abs(head[1] - feet[1]), w: 0 };
+  }
+  const fake = { at: () => ({ x, z }), heading: () => 0 };
+  return actor(fake, 0, height, body);
+}
+
+function fit() {
+  const bear0 = world.bear1Path.at(0);
+  let bestOpen = null;
+  for (let tx = -12; tx <= -4; tx += 1) {
+    for (let tz = -18; tz <= -10; tz += 1) {
+      for (let dist of [18, 20, 22, 24, 27]) {
+        for (let pitch of [16, 20, 24, 28]) {
+          applyPose([tx, tz, dist, pitch, 16]);
+          let chief = null;
+          let chiefCost = 1e9;
+          for (let x = -12; x <= -3; x += 0.8) {
+            for (let z = -14; z <= -5; z += 0.8) {
+              const o = standAt(x, z, H.main);
+              const c = (o.cx - 36) ** 2 + (o.cy - 73) ** 2 + 0.8 * (o.h - 18) ** 2;
+              if (c < chiefCost) { chiefCost = c; chief = { x, z, cx: round(o.cx), cy: round(o.cy), h: round(o.h) }; }
+            }
+          }
+          const bear = standAt(bear0.x, bear0.z, H.bear1, BODY.bear1);
+          const cost = chiefCost + 0.8 * ((bear.cx - 72) ** 2 + (bear.cy - 22) ** 2 + 0.5 * (bear.h - 15) ** 2);
+          if (!bestOpen || cost < bestOpen.cost) bestOpen = { cost: round(cost), tx, tz, dist, pitch, chief, bear: { cx: round(bear.cx), cy: round(bear.cy), h: round(bear.h), w: bear.w } };
+        }
+      }
+    }
+  }
+  console.log('S1 open', JSON.stringify(bestOpen));
+
+  const t4 = (221 - 1) / 30;
+  const chief4 = world.mainPath.at(t4);
+  const bear4 = world.bear1Path.at(t4);
+  console.log('S4 world', 'chief', round(chief4.x), round(chief4.z), 'bear', round(bear4.x), round(bear4.z));
+  const top4 = [];
+  for (let tx = -14; tx <= 2; tx += 4) {
+    for (let tz = -26; tz <= -14; tz += 3) {
+      for (let dist of [16, 20, 24]) {
+        for (let pitch of [40, 48, 56]) {
+          for (let yaw of [-40, -25, -12, 0, 15]) {
+          applyPose([tx, tz, dist, pitch, yaw]);
+          const camp = ring(world.RC[0], world.RC[1], world.RED_R);
+          const bear = actor(world.bear1Path, t4, H.bear1, BODY.bear1);
+          const rack = project(world.RACK[0], 1.2, world.RACK[1]);
+          const cost = (camp.cx - 16) ** 2 + (camp.cy - 73) ** 2
+            + 0.8 * ((bear.cx - 50) ** 2 + (bear.cy - 22) ** 2)
+            + 0.45 * ((rack[0] - 14) ** 2 + (rack[1] - 58) ** 2);
+          const row = { cost: round(cost), tx, tz, dist, pitch, yaw, camp, bear: { cx: round(bear.cx), cy: round(bear.cy), w: bear.w, h: bear.h }, rack: [round(rack[0]), round(rack[1])] };
+          top4.push(row);
+        }
+      }
+    }
+    }
+  }
+  top4.sort((a, b) => a.cost - b.cost);
+  console.log('S4 top', JSON.stringify(top4.slice(0, 3)));
+  let fine = null;
+  for (let tx = -8; tx <= -2; tx += 1) {
+    for (let tz = -24; tz <= -16; tz += 1) {
+      for (let dist of [18, 21, 24]) {
+        for (let pitch of [46, 50, 54]) {
+          for (let yaw of [8, 14, 20, 26]) {
+            applyPose([tx, tz, dist, pitch, yaw]);
+            const camp = ring(world.RC[0], world.RC[1], world.RED_R);
+            const bear = actor(world.bear1Path, t4, H.bear1, BODY.bear1);
+            const rack = project(world.RACK[0], 1.2, world.RACK[1]);
+            const cost = (camp.cx - 16) ** 2 + (camp.cy - 73) ** 2
+              + 0.9 * ((bear.cx - 50) ** 2 + (bear.cy - 22) ** 2)
+              + 0.4 * ((rack[0] - 14) ** 2 + (rack[1] - 58) ** 2);
+            if (!fine || cost < fine.cost) fine = { cost: round(cost), tx, tz, dist, pitch, yaw, camp, bear: { cx: round(bear.cx), cy: round(bear.cy), w: bear.w, h: bear.h }, rack: [round(rack[0]), round(rack[1])] };
+          }
+        }
+      }
+    }
+  }
+  console.log('S4 fine', JSON.stringify(fine));
+  applyPose([fine.tx, fine.tz, fine.dist, fine.pitch, fine.yaw]);
+  let bearX = null;
+  for (let x = -14; x <= 2; x += 0.5) {
+    const o = standAt(x, bear4.z, H.bear1, BODY.bear1);
+    const c = (o.cx - 50) ** 2 + (o.cy - 22) ** 2;
+    if (!bearX || c < bearX.cost) bearX = { cost: round(c), x, cx: round(o.cx), cy: round(o.cy), h: round(o.h), w: o.w };
+  }
+  console.log('S4 bear x', JSON.stringify(bearX), 'rack stays', fine.rack);
+  const pose4 = top4[0];
+  applyPose([pose4.tx, pose4.tz, pose4.dist, pose4.pitch, pose4.yaw]);
+  let bestChief4 = null;
+  for (let x = -16; x <= 0; x += 0.6) {
+    for (let z = -20; z <= -8; z += 0.6) {
+      const o = standAt(x, z, H.main);
+      const c = (o.cx - 56) ** 2 + (o.cy - 74) ** 2 + 0.5 * (o.h - 14) ** 2;
+      if (!bestChief4 || c < bestChief4.cost) bestChief4 = { cost: round(c), x, z, cx: round(o.cx), cy: round(o.cy), h: round(o.h) };
+    }
+  }
+  console.log('S4 chief place', JSON.stringify(bestChief4), 'was', round(chief4.x), round(chief4.z));
+
+  const t7 = (406 - 1) / 30;
+  const chief7 = world.mainPath.at(t7);
+  const h17 = world.h1Path.at(t7);
+  const bear7 = world.bear1Path.at(t7);
+  console.log('S7 world', 'chief', round(chief7.x), round(chief7.z), 'h1', round(h17.x), round(h17.z), 'bear', round(bear7.x), round(bear7.z));
+  let best7 = null;
+  for (let tx = -10; tx <= 2; tx += 1.5) {
+    for (let tz = -18; tz <= -6; tz += 1.5) {
+      for (let dist = 14; dist <= 26; dist += 2) {
+        for (let pitch of [28, 33, 38, 44]) {
+          applyPose([tx, tz, dist, pitch, 0]);
+          const bear = actor(world.bear1Path, t7, H.bear1, BODY.bear1);
+          const chief = standAt(chief7.x, chief7.z, H.main);
+          const h1 = standAt(h17.x, h17.z, H.h1);
+          const furn = project(world.F[0], 1.2, world.F[1]);
+          const cost = (bear.cx - 30) ** 2 + (bear.cy - 43) ** 2
+            + 1.2 * ((bear.h - 25) ** 2 + (bear.w - 27) ** 2)
+            + 1.4 * (chief.h - 17) ** 2
+            + 0.8 * (h1.h - 14) ** 2
+            + 0.4 * ((furn[0] - 91) ** 2 + (furn[1] - 86) ** 2);
+          if (!best7 || cost < best7.cost) best7 = {
+            cost: round(cost), tx, tz, dist, pitch,
+            bear: { cx: round(bear.cx), cy: round(bear.cy), w: bear.w, h: bear.h },
+            chief: { cx: round(chief.cx), cy: round(chief.cy), h: round(chief.h) },
+            h1: { h: round(h1.h), cx: round(h1.cx), cy: round(h1.cy) },
+            furn: [round(furn[0]), round(furn[1])],
+          };
+        }
+      }
+    }
+  }
+  console.log('S7 coarse', JSON.stringify(best7));
+
+  const t5 = (286 - 1) / 30;
+  poseAt(t5);
+  const c5 = world.mainPath.at(t5);
+  const b5 = world.bear1Path.at(t5);
+  console.log('S5 now', 't', round(t5), 'chief world', round(c5.x), round(c5.z), 'screen', JSON.stringify(standAt(c5.x, c5.z, H.main) && { cx: round(standAt(c5.x, c5.z, H.main).cx), cy: round(standAt(c5.x, c5.z, H.main).cy), h: round(standAt(c5.x, c5.z, H.main).h) }),
+    'bear world', round(b5.x), round(b5.z), JSON.stringify(actor(world.bear1Path, t5, H.bear1, BODY.bear1)));
+}
+
+if (process.argv[2] === 'fit4') {
+  const t = (221 - 1) / 30;
+  const best = [];
+  for (let tx = -18; tx <= -2; tx += 2) {
+    for (let tz = -26; tz <= -12; tz += 2) {
+      for (let dist of [16, 20, 24, 28]) {
+        for (let pitch of [42, 48, 54]) {
+          for (let yaw of [-20, -8, 0, 12, 24]) {
+            applyPose([tx, tz, dist, pitch, yaw]);
+            const fire = project(world.RF[0], 0.5, world.RF[1]);
+            const rack = project(world.RACK[0], 1.2, world.RACK[1]);
+            const bear = actor(world.bear1Path, t, H.bear1 * sizeK('bear1', t), BODY.bear1);
+            const cost = (fire[0] - 17) ** 2 + (fire[1] - 75) ** 2
+              + 0.7 * ((bear.cx - 50) ** 2 + (bear.cy - 22) ** 2)
+              + 0.5 * ((rack[0] - 14) ** 2 + (rack[1] - 58) ** 2);
+            best.push({ cost: round(cost), tx, tz, dist, pitch, yaw, fire: [round(fire[0]), round(fire[1])], rack: [round(rack[0]), round(rack[1])], bear: [round(bear.cx), round(bear.cy), bear.h] });
+          }
+        }
+      }
+    }
+  }
+  best.sort((a, b) => a.cost - b.cost);
+  console.log(JSON.stringify(best.slice(0, 4), null, 2));
+} else if (process.argv[2] === 'fit') fit();
+else console.log(JSON.stringify(report(), null, 2));
