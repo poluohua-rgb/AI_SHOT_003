@@ -92,7 +92,7 @@ def snow():
     base = col(H('#eef3fa'), (n, n))
     cool = col(H('#dfe7f3'), (n, n))
     rgb = mix(base, cool, smoothstep(0.35, 0.8, low) * 0.55)
-    rgb = shade(rgb, 1 + (mid - 0.5) * 0.012 + (ripple - 0.5) * 0.01)
+    rgb = shade(rgb, 1 + (mid - 0.5) * 0.006 + (ripple - 0.5) * 0.006)
     hgt = low * 0.6 + ripple * 0.35 + mid * 0.05
     emit('snow', ('', rgb, 'albedo'), ('_n', normal_from_height(gauss_blur(hgt, 1.5) * 18, 1.0), 'normal'))
 
@@ -172,7 +172,7 @@ def band():
     weave = spectral((h, w), 61, beta=1.6, fmin=4, fmax=60, stretch=(12, 1))
     grain = spectral((h, w), 62, beta=1.8, fmin=3, fmax=80, stretch=(1, 8))
     edge = smoothstep(0.1, 0.0, v) + smoothstep(0.9, 1.0, v)
-    k = 0.94 + (weave - 0.5) * 0.06 + (grain - 0.5) * 0.06 - edge * 0.18
+    k = 0.94 + (weave - 0.5) * 0.06 + (grain - 0.5) * 0.22 - edge * 0.18
     meta = RECIPES['band'][4]
     save('band', shade(col((1, 1, 1), (h, w)), k), 'albedo', 'repeat', [w, h], meta)
     for name, c in BANDS.items():
@@ -186,8 +186,8 @@ def charred():
     crack = smoothstep(3.0, 0.5, f2 - f1)
     tone = cell_values(cid, 72)
     grain = spectral(n, 73, beta=1.8, fmin=4, fmax=100, stretch=(1, 10))
-    rgb = ramp(tone * 0.6 + grain * 0.4, [(0, H('#14111a')), (0.6, H('#211a24')), (1, H('#2c202a'))])
-    rgb = mix(rgb, col(H('#4a3f4a'), (n, n)), crack * 0.5)
+    rgb = ramp(tone * 0.6 + grain * 0.4, [(0, H('#181a26')), (0.6, H('#242636')), (1, H('#323446'))])
+    rgb = mix(rgb, col(H('#4a4858'), (n, n)), crack * 0.5)
     ember = crack * smoothstep(0.75, 0.95, spectral(n, 74, beta=2.0, fmin=2, fmax=20))
     em = mix(col((0, 0, 0), (n, n)), col(H('#ff6a1e'), (n, n)), ember)
     emit('charred', ('', rgb, 'albedo'), ('_e', em, 'emissive'), ('_n', normal_from_height((tone - crack) * 3, 1.0), 'normal'))
@@ -231,6 +231,7 @@ def roof_blue():
     snowc = ramp(np.clip(depth * 6, 0, 1), [(0, H('#b9c8e3')), (0.3, H('#dde6f2')), (1, H('#eef3fa'))])
     rgb = mix(rgb, col(H('#7996c5'), (n, n)), sh * 0.8)
     rgb = mix(rgb, snowc, m)
+    rgb, hgt = roof_trim(rgb, hgt, 85)
     emit('roof_blue', ('', rgb, 'albedo'), ('_n', normal_from_height((hgt * 0.4 + m * 2 + np.clip(depth, 0, 0.3) * 3) * 3, 1.0), 'normal'))
 
 
@@ -242,20 +243,70 @@ def roof_town():
     snowc = ramp(np.clip(depth * 6, 0, 1), [(0, H('#b9c8e3')), (0.3, H('#dde6f2')), (1, H('#eef3fa'))])
     rgb = mix(rgb, col(H('#7996c5'), (n, n)), sh * 0.8)
     rgb = mix(rgb, snowc, m)
+    rgb, hgt = roof_trim(rgb, hgt, 86)
     emit('roof_town', ('', rgb, 'albedo'), ('_n', normal_from_height((hgt * 0.4 + m * 2 + np.clip(depth, 0, 0.3) * 3) * 3, 1.0), 'normal'))
 
 
-@recipe('roof_gold', 1024, use='orange camp roofs (warm state); same layout as roof_blue')
+def roof_trim(rgb, hgt, seed, width=0.045):
+    """Riveted blue-grey metal trim along both side edges and the eave (v = 0); the ridge cap covers v = 1."""
+    n = rgb.shape[0]
+    u, v = uv(n)
+    d = np.minimum(np.minimum(u, 1 - u), v)
+    trim = smoothstep(width, width - 0.006, d)
+    bevel = np.clip(d / width, 0, 1)
+    tone = ramp(bevel, [(0, H('#3c466e')), (0.5, H('#56628e')), (1, H('#7480aa'))])
+    rgb = mix(rgb, tone, trim)
+    rivets = np.zeros((n, n), np.float32)
+    for cu, cv in [(width / 2, width / 2), (1 - width / 2, width / 2), (width / 2, 0.5), (1 - width / 2, 0.5),
+                   (width / 2, 0.95), (1 - width / 2, 0.95), (0.33, width / 2), (0.66, width / 2)]:
+        rivets = np.maximum(rivets, smoothstep(0.011, 0.006, np.hypot(u - cu, v - cv)))
+    rgb = mix(rgb, col(H('#9aa6c8'), (n, n)), rivets)
+    return rgb, hgt * (1 - trim) + trim * (0.6 + bevel * 0.4) + rivets * 0.3
+
+
+def shingles(n, seed, rows, per_row, size, lit, mid, dark, edge):
+    """Short rounded planks laid in staggered rows (u across, v eave to ridge). Returns colour, mask and height."""
+    rg = rng(seed)
+    u, v = uv(n)
+    mask = np.zeros((n, n), np.float32)
+    tone = np.zeros((n, n), np.float32)
+    rim = np.zeros((n, n), np.float32)
+    hw, hh = size
+    for r in range(rows):
+        cv = (r + 0.5) / rows + (rg.random() - 0.5) * 0.04
+        for c in range(per_row):
+            cu = (c + 0.5 + (0.5 if r % 2 else 0) + (rg.random() - 0.5) * 0.25) / per_row % 1
+            ang = (rg.random() - 0.5) * 0.3
+            w_ = hw * (0.85 + rg.random() * 0.3)
+            h_ = hh * (0.8 + rg.random() * 0.35)
+            dx = (u - cu + 0.5) % 1 - 0.5
+            dy = v - cv
+            x = dx * np.cos(ang) + dy * np.sin(ang)
+            y = -dx * np.sin(ang) + dy * np.cos(ang)
+            rr = min(w_, h_) * 0.6
+            qx, qy = np.abs(x) - w_ + rr, np.abs(y) - h_ + rr
+            sd = np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - rr
+            inside = smoothstep(0.003, -0.003, sd)
+            take = inside > mask
+            mask = np.where(take, inside, mask)
+            tone = np.where(take, rg.random(), tone)
+            rim = np.where(take, smoothstep(-0.012, 0.0, sd), rim)
+    grain = spectral(n, seed + 1, beta=1.8, fmin=4, fmax=120, stretch=(1, 10))
+    t = np.clip(grain * 0.6 + tone * 0.4, 0, 1)
+    rgb = ramp(t, [(0, H(dark)), (0.5, H(mid)), (1, H(lit))])
+    rgb = mix(rgb, col(H(edge), (n, n)), rim * 0.8)
+    return rgb, mask, mask * (1 - rim * 0.6) + grain * 0.1 * mask
+
+
+@recipe('roof_gold', 1024, use='orange camp roofs (warm state): wooden shingles on a snowy deck, riveted trim; u across, v eave to ridge')
 def roof_gold():
     n = 1024
-    rgb, hgt = boards(n, 7, 91, '#e09a6c', '#c67e5f', '#ad7756', '#6a4030', seam_w=0.06)
-    grain = spectral(n, 92, beta=1.8, fmin=4, fmax=120, stretch=(1, 12))
-    rgb = shade(rgb, 0.94 + grain * 0.1)
-    m, depth, sh = snow_drifts(n, 93, 0.35)
-    snowc = ramp(np.clip(depth * 6, 0, 1), [(0, H('#c9bdb8')), (0.3, H('#e1d7d1')), (1, H('#f2ece8'))])
-    rgb = mix(rgb, col(H('#8f7476'), (n, n)), sh * 0.7)
-    rgb = mix(rgb, snowc, m)
-    emit('roof_gold', ('', rgb, 'albedo'), ('_n', normal_from_height((hgt * 0.4 + m * 2) * 3, 1.0), 'normal'))
+    snow_n = spectral(n, 94, beta=2.6, fmin=2, fmax=30)
+    deck = ramp(snow_n, [(0, H('#d9cdb8')), (0.5, H('#e8dfcb')), (1, H('#f3ede0'))])
+    sh, mask, hgt = shingles(n, 91, rows=3, per_row=6, size=(0.05, 0.15), lit='#e3a46e', mid='#c9834f', dark='#a8653c', edge='#7a4428')
+    rgb = mix(deck, sh, mask)
+    rgb, hgt = roof_trim(rgb, hgt, 95)
+    emit('roof_gold', ('', rgb, 'albedo'), ('_n', normal_from_height(gauss_blur(hgt, 1.0) * 4, 1.0), 'normal'))
 
 
 @recipe('logwall', 512, use='cabin and tower walls: horizontal logs, u along the wall')
@@ -273,14 +324,13 @@ def logwall():
     emit('logwall', ('', rgb, 'albedo'), ('_n', normal_from_height((prof + grain * 0.2) * 4, 1.0), 'normal'))
 
 
-@recipe('window', 128, wrap='clamp', use='multi-pane warm window (emissive), whole quad')
+@recipe('window', 128, wrap='clamp', use='multi-pane window for the basic winMat; near-white panes so winMat.color sets the warmth')
 def window():
     n = 128
     u, v = uv(n)
     frame = (np.minimum.reduce([u, v, 1 - u, 1 - v]) < 0.1) | (np.abs(u - 0.5) < 0.04) | (np.abs(v - 0.5) < 0.04)
     glow = 1 - np.hypot(u - 0.5, v - 0.55) * 0.7
-    rgb = mix(col(H('#f5b454'), (n, n)) * glow[..., None] + col(H('#ffe9a8'), (n, n)) * (1 - glow[..., None]) * 0.3,
-              col(H('#3a2622'), (n, n)), frame.astype(np.float32))
+    rgb = mix(col(H('#fff2d8'), (n, n)) * (0.72 + 0.28 * glow[..., None]), col(H('#4a3428'), (n, n)), frame.astype(np.float32))
     emit('window', ('', rgb, 'emissive'))
 
 
@@ -290,20 +340,20 @@ def metal():
     u, v = uv(n)
     plates = 8
     x = u * plates
-    seam = smoothstep(0.03, 0.0, np.minimum(x % 1, 1 - x % 1))
+    seam = smoothstep(0.06, 0.0, np.minimum(x % 1, 1 - x % 1))
     tone = cell_values(np.floor(x).astype(np.int32), 111)
     mott = spectral(n, 112, beta=2.4, fmin=2, fmax=60)
     rgb = ramp(mott * 0.6 + tone * 0.4, [(0, H('#5e4652')), (0.5, H('#6d515f')), (1, H('#92717b'))])
-    rgb = mix(rgb, col(H('#3a2a33'), (n, n)), seam * 0.7)
+    rgb = mix(rgb, col(H('#3a2a33'), (n, n)), seam * 0.4)
     bands = np.zeros((n, n), np.float32)
     rivets = np.zeros((n, n), np.float32)
     for c in (0.18, 0.82):
         bands = np.maximum(bands, smoothstep(0.05, 0.035, np.abs(v - c)))
         rx = (u * plates * 3) % 1 - 0.5
         rivets = np.maximum(rivets, smoothstep(0.012, 0.006, np.hypot(rx / (plates * 3), v - c)))
-    rgb = mix(rgb, col(H('#4a3843'), (n, n)), bands * 0.85)
-    rgb = mix(rgb, col(H('#a58a93'), (n, n)), rivets)
-    emit('metal', ('', rgb, 'albedo'), ('_n', normal_from_height((bands * 0.6 + rivets * 0.8 - seam * 0.5) * 4, 1.0), 'normal'))
+    rgb = mix(rgb, col(H('#4a3843'), (n, n)), bands * 0.6)
+    rgb = mix(rgb, col(H('#a58a93'), (n, n)), rivets * 0.5)
+    emit('metal', ('', gauss_blur(rgb, 1.2), 'albedo'), ('_n', normal_from_height(gauss_blur(bands * 0.6 + rivets * 0.6 - seam * 0.4, 2.0) * 2, 1.0), 'normal'))
 
 
 @recipe('molten', 256, use='furnace vent / lava (emissive)')
@@ -374,8 +424,8 @@ def wall_banner():
     x = (u * panels) % 1
     frame = smoothstep(0.06, 0.04, np.minimum(x, 1 - x)) + smoothstep(0.1, 0.08, np.minimum(v, 1 - v))
     cloth = spectral(n, 161, beta=1.8, fmin=4, fmax=80, stretch=(1, 6))
-    rgb = ramp(cloth, [(0, H('#4b6aa8')), (0.5, H('#5a7fbe')), (1, H('#748bbc'))])
-    rgb = mix(rgb, col(H('#4a4960'), (n, n)), np.clip(frame, 0, 1))
+    rgb = ramp(cloth, [(0, H('#6a86c0')), (0.5, H('#7f97c8')), (1, H('#93a6cf'))])
+    rgb = mix(rgb, col(H('#6a6a86'), (n, n)), np.clip(frame, 0, 1))
     emit('wall_banner', ('', rgb, 'albedo'), ('_n', normal_from_height((1 - np.clip(frame, 0, 1)) * 2 + cloth * 0.3, 1.0), 'normal'))
 
 
@@ -427,10 +477,10 @@ def meat():
     u, v = uv(n)
     warp = spectral(n, 211, beta=2.4, fmin=1, fmax=10)
     fat = 0.5 + 0.5 * np.sin(2 * np.pi * (v * 3 + warp * 1.5))
-    fat = smoothstep(0.78, 0.95, fat)
-    lean = spectral(n, 212, beta=1.8, fmin=4, fmax=60)
-    rgb = ramp(lean, [(0, H('#c4475f')), (0.5, H('#d95a7a')), (1, H('#e57f98'))])
-    rgb = mix(rgb, col(H('#f8ebf3'), (n, n)), fat)
+    fat = smoothstep(0.82, 0.98, fat)
+    lean = spectral(n, 212, beta=2.2, fmin=2, fmax=40)
+    rgb = ramp(lean, [(0, H('#c4566c')), (0.5, H('#d46d87')), (1, H('#e290a6'))])
+    rgb = mix(rgb, col(H('#f3d3dd'), (n, n)), fat * 0.6)
     emit('meat', ('', rgb, 'albedo'))
 
 
@@ -487,11 +537,12 @@ PARKAS = {
 }
 
 
-@recipe('parka', 512, use='parka torso/sleeves per variant: u around (front at 0), v up; suffix = variant')
+@recipe('parka', 512, use='parka torso per variant (u around, front at u = 0; v up); _sleeve = the same cloth without the harness')
 def parka():
     for i, (k, (lit, mid, dark, harness)) in enumerate(PARKAS.items()):
         rgb, hgt = quilt(512, 240 + i, lit, mid, dark)
         if harness:
+            save(f'parka_{k}_sleeve', rgb, 'albedo', 'repeat', 512, RECIPES['parka'][4])
             rgb, hgt = straps(rgb, hgt, '#7a4632', '#3e2a26')
         save(f'parka_{k}', rgb, 'albedo', 'repeat', 512, RECIPES['parka'][4])
         save(f'parka_{k}_n', normal_from_height(hgt * 3, 1.0), 'normal', 'repeat', 512, RECIPES['parka'][4])
@@ -509,22 +560,24 @@ def fur_trim():
 
 
 def face_map(n, beard):
-    """Equirectangular head map for SphereGeometry: front (+z) is u = 0.25, equator v = 0.5 (v measured from the top)."""
+    """Equirectangular head map for makeSurvivor's head sphere (r 0.25): front (+z) is u = 0.25, v runs top (0) to
+    bottom (1). The eyes are separate spheres at x = +-0.09, y = 0.04, which is du = +-0.117, dv = -0.051 here."""
     h, w = n // 2, n
     u, v = uv((h, w))
     skin = ramp(spectral((h, w), 261, beta=2.4, fmin=2, fmax=30), [(0, H('#e9a86f')), (1, H('#f2b992'))])
     du, dv = (u - 0.25) * 2, v - 0.5
-    blush = smoothstep(0.09, 0.0, np.hypot(np.abs(du) - 0.09, dv - 0.06))
-    rgb = mix(skin, col(H('#f08a7a'), (h, w)), blush * 0.35)
-    for s in (-1, 1):
-        eye = smoothstep(0.022, 0.015, np.hypot((du - s * 0.065) * 1.0, (dv + 0.0) * 1.3))
-        rgb = mix(rgb, col(H('#1a1418'), (h, w)), eye)
-        brow = smoothstep(0.018, 0.008, np.abs(dv + 0.075 + s * (du - s * 0.065) * 0.25)) * (np.abs(du - s * 0.065) < 0.06)
+    blush = smoothstep(0.07, 0.0, np.hypot(np.abs(du) - 0.16, (dv - 0.0) * 1.4))
+    rgb = mix(skin, col(H('#f08a7a'), (h, w)), blush * 0.4)
+    for s_ in (-1, 1):
+        x = du - s_ * 0.117
+        brow = smoothstep(0.016, 0.008, np.abs(dv + 0.105 + s_ * x * 0.3)) * (np.abs(x) < 0.06)
         rgb = mix(rgb, col(H('#5a3526'), (h, w)), brow.astype(np.float32))
-    nose = smoothstep(0.03, 0.0, np.hypot(du, dv - 0.05))
+        lid = smoothstep(0.035, 0.0, np.hypot(x, (dv + 0.051) * 1.2)) * 0.25
+        rgb = shade(rgb, 1 - lid)
+    nose = smoothstep(0.035, 0.0, np.hypot(du, dv - 0.0))
     rgb = shade(rgb, 1 - nose * 0.08)
     if beard:
-        mus = smoothstep(0.03, 0.015, np.abs(dv - 0.11 - np.abs(du) * 0.4)) * (np.abs(du) < 0.12)
+        mus = smoothstep(0.022, 0.01, np.abs(dv - 0.045 - np.abs(du) * 0.35)) * (np.abs(du) < 0.13)
         rgb = mix(rgb, col(H('#6b3f2c'), (h, w)), mus.astype(np.float32))
     return rgb
 
@@ -542,9 +595,9 @@ def bear_fur():
     breakup = spectral(n, 271, beta=2.6, fmin=1.5, fmax=14)
     strands = spectral(n, 272, beta=1.4, fmin=12, fmax=300, stretch=(1, 8))
     clumps = spectral(n, 273, beta=2.0, fmin=8, fmax=60, stretch=(1, 3))
-    t = breakup * 0.55 + clumps * 0.25 + strands * 0.2
-    rgb = ramp(t, [(0, H('#949db6')), (0.35, H('#ccd0de')), (0.7, H('#dde4f0')), (1, H('#eef2f8'))])
-    emit('bear_fur', ('', rgb, 'albedo'), ('_n', normal_from_height((clumps * 0.6 + strands * 0.4) * 5, 1.0), 'normal'))
+    t = breakup * 0.7 + clumps * 0.2 + strands * 0.1
+    rgb = ramp(t, [(0, H('#aab2c8')), (0.35, H('#d3d7e3')), (0.7, H('#e3e8f2')), (1, H('#f2f5fa'))])
+    emit('bear_fur', ('', rgb, 'albedo'), ('_n', normal_from_height((clumps * 0.7 + strands * 0.3) * 3, 1.0), 'normal'))
 
 
 @recipe('bear_scales', 1024, use='armoured bear back and flanks: overlapping pangolin scales; v runs head (0) to tail (1)')
@@ -610,6 +663,7 @@ def main(names):
         'textures': dict(sorted(MANIFEST.items())),
     }
     json.dump(doc, open(mpath, 'w'), indent=1)
+    json.dump(doc, open(os.path.join(ROOT, 'src', 'assets', 'texture-manifest.json'), 'w'), indent=1)
 
 
 if __name__ == '__main__':

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { hash, clamp } from '../util.js';
+import { tex } from './textures.js';
 
 export const PAL = {
   snow: 0xf1f5fb,
@@ -36,6 +37,50 @@ export function lam(color, extra) {
 }
 export function basic(color, extra = {}) {
   return new THREE.MeshBasicMaterial({ color, ...extra });
+}
+
+const tmats = new Map();
+/**
+ * Lambert material over a baked texture (adds <name>_n / <name>_e when the set has them).
+ * Returns the flat-colour fallback when the set has no such texture.
+ */
+function texMat(name, { repeat = [1, 1], color = 0xffffff, normal = 0.6, fallback = color, shared = true, ...extra } = {}) {
+  const key = shared ? `${name}|${repeat}|${color}|${normal}|${JSON.stringify(extra)}` : null;
+  if (key && tmats.has(key)) return tmats.get(key);
+  const map = tex(name, repeat);
+  if (!map) return lam(fallback);
+  const m = new THREE.MeshLambertMaterial({ color, map, ...extra });
+  const n = tex(`${name}_n`, repeat);
+  if (n) {
+    m.normalMap = n;
+    m.normalScale.set(normal, normal);
+  }
+  const e = tex(`${name}_e`, repeat);
+  if (e) {
+    m.emissiveMap = e;
+    m.emissive.set(0xffffff);
+  }
+  if (key) tmats.set(key, m);
+  return m;
+}
+
+/** Snow ground material; size is the plane's edge length in world units. */
+export function snowGroundMaterial(size = 1600) {
+  const map = tex('snow', [size / 24, size / 24]);
+  if (!map) return new THREE.MeshLambertMaterial({ color: PAL.snow });
+  const m = new THREE.MeshLambertMaterial({ color: 0xffffff, map });
+  const n = tex('snow_n', [size / 24, size / 24]);
+  if (n) {
+    m.normalMap = n;
+    m.normalScale.set(0.1, 0.1);
+  }
+  return m;
+}
+
+/** Packed-snow trench strip (u across, v along); length in world units. */
+export function trenchMaterial(length = 40, color = 0xffffff) {
+  const map = tex('trench', [1, length / 2]);
+  return map ? new THREE.MeshBasicMaterial({ color, map }) : new THREE.MeshBasicMaterial({ color: 0x8fa9dc });
 }
 
 function M(geo, mat, x = 0, y = 0, z = 0) {
@@ -82,11 +127,20 @@ let softDiscTex;
 
 /** Soft-edged ground patch (thawed earth). Scale x/z to size it. */
 export function makePatch(color = PAL.brown) {
-  softDiscTex ||= softDisc();
-  const m = new THREE.Mesh(
-    new THREE.CircleGeometry(1, 48),
-    new THREE.MeshLambertMaterial({ color, map: softDiscTex, transparent: true, depthWrite: false }),
-  );
+  const dirt = tex('dirt_patch');
+  let mat;
+  if (dirt) {
+    // The baked dirt already carries the brown; other colours tint relative to it.
+    const c = new THREE.Color(color);
+    const b = new THREE.Color(PAL.brown);
+    mat = new THREE.MeshLambertMaterial({ color: new THREE.Color(c.r / b.r, c.g / b.g, c.b / b.b), map: dirt, transparent: true, depthWrite: false });
+    mat.normalMap = tex('dirt_patch_n');
+    mat.normalScale.set(0.5, 0.5);
+  } else {
+    softDiscTex ||= softDisc();
+    mat = new THREE.MeshLambertMaterial({ color, map: softDiscTex, transparent: true, depthWrite: false });
+  }
+  const m = new THREE.Mesh(new THREE.CircleGeometry(1, 48), mat);
   m.rotation.x = -Math.PI / 2;
   m.receiveShadow = true;
   m.renderOrder = 1;
@@ -154,9 +208,10 @@ export class Fence {
     const postGeo = new THREE.CylinderGeometry(0.3, 0.33, 1, 7).translate(0, 0.5, 0);
     const bandGeo = new THREE.CylinderGeometry(0.335, 0.345, 1, 7).translate(0, 0.5, 0);
     const capGeo = new THREE.CylinderGeometry(0.23, 0.23, 0.03, 7);
-    this.post = new THREE.InstancedMesh(postGeo, new THREE.MeshLambertMaterial({ flatShading: true }), N);
-    this.band = new THREE.InstancedMesh(bandGeo, lam(band), N);
-    this.cap = new THREE.InstancedMesh(capGeo, lam(PAL.barkTop), N);
+    const postMat = barkPostMaterial();
+    this.post = new THREE.InstancedMesh(postGeo, postMat, N);
+    this.band = new THREE.InstancedMesh(bandGeo, bandMaterial(band), N);
+    this.cap = new THREE.InstancedMesh(capGeo, postMat.map ? [texMat('bark', { repeat: [2, 0.05] }), texMat('endgrain'), texMat('endgrain')] : lam(PAL.barkTop), N);
     this.group = new THREE.Group();
     for (const m of [this.post, this.band, this.cap]) {
       m.castShadow = true;
@@ -164,7 +219,9 @@ export class Fence {
       m.frustumCulled = false;
       this.group.add(m);
     }
-    this.barkColors = this.posts.map((p) => new THREE.Color(PAL.bark).offsetHSL(0, 0, (p.r1 - 0.5) * 0.06));
+    // With the bark texture the instance colour only varies brightness; update() still darkens burnt posts,
+    // which barkPostMaterial reads to switch to the charred texture.
+    this.barkColors = this.posts.map((p) => new THREE.Color(postMat.map ? 0xffffff : PAL.bark).offsetHSL(0, 0, (p.r1 - 0.5) * 0.06));
     this.state = null;
     this.update({});
   }
@@ -258,6 +315,51 @@ export class Fence {
 }
 const _c2 = new THREE.Color();
 
+/**
+ * Fence post material: bark, blending to charred spikes with glowing embers as Fence.update() darkens the
+ * instance colour towards 0x15131a.
+ */
+function barkPostMaterial() {
+  const map = tex('bark', [2, 1]);
+  if (!map) return new THREE.MeshLambertMaterial({ flatShading: true });
+  const m = new THREE.MeshLambertMaterial({ map, normalMap: tex('bark_n', [2, 1]) });
+  m.normalScale.set(0.6, 0.6);
+  const charMap = tex('charred');
+  const emberMap = tex('charred_e');
+  if (!charMap || !emberMap) return m;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.charMap = { value: charMap };
+    sh.uniforms.emberMap = { value: emberMap };
+    sh.fragmentShader = `uniform sampler2D charMap;\nuniform sampler2D emberMap;\n${sh.fragmentShader}`
+      .replace(
+        '#include <map_fragment>',
+        `float burnt = 0.0;
+        #ifdef USE_COLOR
+          burnt = smoothstep( 0.1, 0.9, 1.0 - dot( vColor.rgb, vec3( 0.3333 ) ) );
+        #endif
+        diffuseColor *= mix( texture2D( map, vMapUv ), texture2D( charMap, vMapUv * vec2( 0.5, 1.0 ) ), burnt );`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#ifdef USE_COLOR
+          diffuseColor.rgb *= mix( vColor.rgb, vec3( 1.0 ), burnt );
+        #endif`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        'totalEmissiveRadiance += texture2D( emberMap, vMapUv * vec2( 0.5, 1.0 ) ).rgb * burnt * 0.8;',
+      );
+  };
+  m.customProgramCacheKey = () => 'barkPost';
+  return m;
+}
+
+const BAND_TEX = { [PAL.blue]: 'band_blue', [PAL.red]: 'band_red', [PAL.orange]: 'band_orange' };
+function bandMaterial(color) {
+  if (BAND_TEX[color] && tex(BAND_TEX[color])) return texMat(BAND_TEX[color], { repeat: [2, 1] });
+  return texMat('band', { repeat: [2, 1], color, fallback: color });
+}
+
 export function angDiff(a, b) {
   let d = (a - b) % (Math.PI * 2);
   if (d > Math.PI) d -= Math.PI * 2;
@@ -267,12 +369,20 @@ export function angDiff(a, b) {
 
 /* --------------------------------------------------------------- survivor */
 
+/** Baked parka for the survivor colours the timeline uses; null keeps the flat colour. */
+function coatVariant(color, beard) {
+  if (color === PAL.parka) return beard ? 'chief' : 'recruit';
+  return { [PAL.parkaRed]: 'red', 0xd2452f: 'orange', 0xb9895e: 'end' }[color] || null;
+}
+
 export function makeSurvivor({ color = PAL.parka, scale = 1, beard = false, legs = PAL.navy } = {}) {
   const root = G();
   const body = G();
   root.add(body);
-  const coat = lam(color);
-  const fur = lam(PAL.cream);
+  const variant = coatVariant(color, beard);
+  const coat = variant ? texMat(`parka_${variant}`) : lam(color);
+  const sleeve = variant && tex(`parka_${variant}_sleeve`) ? texMat(`parka_${variant}_sleeve`) : coat;
+  const fur = texMat('fur_trim', { repeat: [2, 1], fallback: PAL.cream });
   const dark = lam(0x2b2b36);
   const legMat = lam(legs);
 
@@ -295,7 +405,7 @@ export function makeSurvivor({ color = PAL.parka, scale = 1, beard = false, legs
 
   const mkArm = (x) => {
     const g = G(x, 0.7, 0);
-    g.add(M(new THREE.CylinderGeometry(0.13, 0.12, 0.5, 6), coat, 0, -0.25, 0));
+    g.add(M(new THREE.CylinderGeometry(0.13, 0.12, 0.5, 6), sleeve, 0, -0.25, 0));
     g.add(M(new THREE.CylinderGeometry(0.155, 0.155, 0.1, 6), fur, 0, -0.47, 0));
     g.add(M(new THREE.SphereGeometry(0.12, 6, 5), dark, 0, -0.58, 0));
     torso.add(g);
@@ -306,8 +416,8 @@ export function makeSurvivor({ color = PAL.parka, scale = 1, beard = false, legs
 
   const head = G(0, 1.02, 0);
   torso.add(head);
-  head.add(M(new THREE.SphereGeometry(0.25, 8, 6), lam(PAL.skin), 0, 0, 0.03));
-  head.add(M(new THREE.SphereGeometry(0.35, 8, 6), coat, 0, 0.04, -0.08));
+  head.add(M(new THREE.SphereGeometry(0.25, 8, 6), texMat(beard ? 'face_beard' : 'face', { fallback: PAL.skin }), 0, 0, 0.03));
+  head.add(M(new THREE.SphereGeometry(0.35, 8, 6), sleeve, 0, 0.04, -0.08));
   const ring = M(new THREE.TorusGeometry(0.27, 0.085, 6, 12), fur, 0, 0.02, 0.1);
   head.add(ring);
   if (beard) {
@@ -424,11 +534,16 @@ export function makeBear({ armored = false, scale = 0.8 } = {}) {
   root.add(inner);
   inner.scale.set(scale * 1.12, scale * 1.04, scale * 0.7);
   let fur;
-  if (armored) {
-    const tex = scaleTexture();
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(5, 3);
-    fur = new THREE.MeshLambertMaterial({ color: 0xffffff, map: tex });
+  const baked = tex(armored ? 'bear_scales' : 'bear_fur', armored ? [3, 2] : [2, 2]);
+  if (baked) {
+    fur = new THREE.MeshLambertMaterial({ color: 0xffffff, map: baked });
+    fur.normalMap = tex(armored ? 'bear_scales_n' : 'bear_fur_n', armored ? [3, 2] : [2, 2]);
+    fur.normalScale.set(armored ? 0.7 : 0.3, armored ? 0.7 : 0.3);
+  } else if (armored) {
+    const t = scaleTexture();
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(5, 3);
+    fur = new THREE.MeshLambertMaterial({ color: 0xffffff, map: t });
   } else {
     fur = new THREE.MeshLambertMaterial({ color: PAL.bear });
   }
@@ -504,7 +619,7 @@ export function makeBear({ armored = false, scale = 0.8 } = {}) {
 
 export function makeCampfire() {
   const g = G();
-  const stone = lam(0x6c5c62);
+  const stone = texMat('stones', { color: 0xc8c0c6, fallback: 0x6c5c62 });
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * Math.PI * 2;
     const s = M(new THREE.DodecahedronGeometry(0.2 + hash(i) * 0.06, 0), stone, Math.cos(a) * 0.86, 0.08, Math.sin(a) * 0.86);
@@ -512,7 +627,7 @@ export function makeCampfire() {
     s.scale.y = 0.6;
     g.add(s);
   }
-  const logMat = lam(0x5a3324);
+  const logMat = texMat('timber', { fallback: 0x5a3324 });
   const logs = G();
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2;
@@ -549,7 +664,7 @@ export function makeCampfire() {
 /** Stone-ringed fire pit that the campfire turns into just before the furnace arrives. */
 export function makeFirePit() {
   const g = G();
-  const stone = lam(0x6b6570);
+  const stone = texMat('stones', { repeat: [1, 1], fallback: 0x6b6570 });
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2;
     const s = M(new THREE.BoxGeometry(0.62, 0.6, 0.48), stone, Math.cos(a) * 1.15, 0.3, Math.sin(a) * 1.15);
@@ -569,7 +684,7 @@ export function makeFirePit() {
 
 export function makeFurnace() {
   const g = G();
-  const stone = lam(0x6f6068);
+  const stone = texMat('stones', { repeat: [4, 1], fallback: 0x6f6068 });
   g.add(M(new THREE.CylinderGeometry(1.45, 1.75, 0.6, 10), stone, 0, 0.3, 0));
   const glowMat = basic(0xff8a22);
   for (let i = 0; i < 6; i++) {
@@ -584,11 +699,12 @@ export function makeFurnace() {
   }
   const barrel = G(0, 0.5, 0);
   g.add(barrel);
-  const metal = lam(PAL.metal);
+  const metal = texMat('metal', { fallback: PAL.metal });
   barrel.add(M(new THREE.CylinderGeometry(0.92, 1.12, 2.9, 10), metal, 0, 1.45, 0));
   barrel.add(M(new THREE.CylinderGeometry(1.0, 1.0, 0.2, 10), lam(0x6a6b76), 0, 2.84, 0));
   barrel.add(M(new THREE.CylinderGeometry(1.1, 1.1, 0.16, 10), lam(0x3c3d46), 0, 0.9, 0));
-  const melt = new THREE.Mesh(new THREE.CircleGeometry(0.86, 16), basic(0xffd23a));
+  const moltenMap = tex('molten');
+  const melt = new THREE.Mesh(new THREE.CircleGeometry(0.86, 16), moltenMap ? basic(0xffffff, { map: moltenMap }) : basic(0xffd23a));
   melt.rotation.x = -Math.PI / 2;
   melt.position.y = 2.96;
   barrel.add(melt);
@@ -603,7 +719,7 @@ export function makeFurnace() {
 /** Heavy second-stage furnace that pops in right before the town reveal. */
 export function makeFurnace2() {
   const g = G();
-  const blk = lam(0x25232b);
+  const blk = texMat('dark_iron', { fallback: 0x25232b });
   const s = M(new THREE.SphereGeometry(2.1, 10, 8), blk, 0, 1.6, 0);
   s.scale.set(1.15, 0.8, 1.15);
   g.add(s);
@@ -626,8 +742,8 @@ export function makeFurnace2() {
 /** Tall town-hall furnace for the final wide shot. */
 export function makeBigFurnace() {
   const g = G();
-  const dk = lam(0x2c2a34);
-  g.add(M(new THREE.CylinderGeometry(3.4, 3.8, 0.9, 12), lam(0x3a3844), 0, 0.45, 0));
+  const dk = texMat('dark_iron', { repeat: [3, 1], fallback: 0x2c2a34 });
+  g.add(M(new THREE.CylinderGeometry(3.4, 3.8, 0.9, 12), texMat('stone_blocks', { repeat: [4, 0.3], color: 0x9a98b0, fallback: 0x3a3844 }), 0, 0.45, 0));
   g.add(M(new THREE.CylinderGeometry(2.4, 2.9, 1.6, 12), dk, 0, 1.7, 0));
   const glow = basic(0xffa23a);
   const band = new THREE.Mesh(new THREE.CylinderGeometry(2.25, 2.35, 0.5, 12, 1, true), glow);
@@ -686,16 +802,25 @@ let roofGoldTex;
  * Gabled cabin. style: 'blue' (frosted metal roof) or 'gold' (warm plank roof).
  * userData.roofMat / winMat let the timeline freeze it.
  */
-export function makeCabin({ style = 'blue', w = 4.4, d = 3.4, h = 1.6 } = {}) {
-  roofBlueTex ||= roofTexture('#2f6fdc', '#1d4fae', '#dfeeff');
-  roofGoldTex ||= roofTexture('#e6a84c', '#b87a2c', null);
+export function makeCabin({ style = 'blue', w = 4.4, d = 3.4, h = 1.6, roof } = {}) {
+  const roofName = style === 'blue' ? (roof === 'town' ? 'roof_town' : 'roof_blue') : 'roof_gold';
+  const roofMap = tex(roofName);
+  if (!roofMap) {
+    roofBlueTex ||= roofTexture('#2f6fdc', '#1d4fae', '#dfeeff');
+    roofGoldTex ||= roofTexture('#e6a84c', '#b87a2c', null);
+  }
   const g = G();
-  const wall = lam(style === 'blue' ? 0x4a3440 : 0x6b4a3a);
+  const wallColor = style === 'blue' ? 0x4a3440 : 0x6b4a3a;
+  const wall = texMat('logwall', { color: style === 'blue' ? 0xffffff : 0xc8a49a, fallback: wallColor });
   g.add(M(new THREE.BoxGeometry(w, h, d), wall, 0, h / 2, 0));
   const rise = 1.25;
   const slope = Math.hypot(d / 2 + 0.35, rise);
   const ang = Math.atan2(rise, d / 2 + 0.35);
-  const roofMat = new THREE.MeshLambertMaterial({ color: 0xffffff, map: style === 'blue' ? roofBlueTex : roofGoldTex });
+  const roofMat = new THREE.MeshLambertMaterial({ color: 0xffffff, map: roofMap || (style === 'blue' ? roofBlueTex : roofGoldTex) });
+  if (roofMap) {
+    roofMat.normalMap = tex(`${roofName}_n`);
+    roofMat.normalScale.set(0.6, 0.6);
+  }
   for (const s of [-1, 1]) {
     const r = M(new THREE.BoxGeometry(w + 0.7, 0.16, slope), roofMat, 0, h + rise / 2, (s * (d / 2 + 0.35)) / 2);
     r.rotation.x = s * ang;
@@ -708,14 +833,14 @@ export function makeCabin({ style = 'blue', w = 4.4, d = 3.4, h = 1.6 } = {}) {
   shape.lineTo(0, rise);
   const gableGeo = new THREE.ShapeGeometry(shape);
   for (const s of [-1, 1]) {
-    const gm = new THREE.Mesh(gableGeo, new THREE.MeshLambertMaterial({ color: wall.color, side: THREE.DoubleSide }));
+    const gm = new THREE.Mesh(gableGeo, wall.map ? texMat('logwall', { color: wall.color.getHex(), repeat: [0.3, 0.6], side: THREE.DoubleSide }) : new THREE.MeshLambertMaterial({ color: wall.color, side: THREE.DoubleSide }));
     gm.position.set((s * w) / 2, h, 0);
     gm.rotation.y = Math.PI / 2;
     gm.castShadow = true;
     g.add(gm);
   }
   g.add(M(new THREE.BoxGeometry(w + 0.8, 0.2, 0.3), lam(style === 'blue' ? 0xdcecff : 0xb87a2c), 0, h + rise + 0.03, 0));
-  const winMat = basic(0xffd36a);
+  const winMat = basic(0xffd36a, { map: tex('window') });
   const wins = [
     [-w * 0.25, h * 0.55, d / 2 + 0.02, 0],
     [w * 0.25, h * 0.55, d / 2 + 0.02, 0],
@@ -734,8 +859,8 @@ export function makeCabin({ style = 'blue', w = 4.4, d = 3.4, h = 1.6 } = {}) {
 
 export function makeTower() {
   const g = G();
-  const wood = lam(0x9a5c3e);
-  const dk = lam(0x6e3e2c);
+  const wood = texMat('planks', { fallback: 0x9a5c3e });
+  const dk = texMat('planks', { color: 0xb8a8b0, fallback: 0x6e3e2c });
   const H = 4.6;
   const B = 0.8;
   for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
@@ -818,8 +943,8 @@ export function makeHologram(obj) {
 /** Wood rack / workbench in the neighbour camp. */
 export function makeRack() {
   const g = G();
-  const wood = lam(0x7a4a30);
-  const dk = lam(0x4f2e22);
+  const wood = texMat('planks', { color: 0xe0c8c0, fallback: 0x7a4a30 });
+  const dk = texMat('planks', { color: 0xa89098, fallback: 0x4f2e22 });
   g.add(M(new THREE.BoxGeometry(3.4, 0.22, 1.1), wood, 0, 1.0, 0));
   g.add(M(new THREE.BoxGeometry(3.4, 0.5, 0.14), dk, 0, 1.3, -0.5));
   for (const x of [-1.5, 1.5]) {
@@ -831,7 +956,7 @@ export function makeRack() {
   }
   const logs = [];
   for (let i = 0; i < 5; i++) {
-    const l = M(new THREE.CylinderGeometry(0.16, 0.16, 1.0, 6), lam(0x9a6238), -1.1 + i * 0.55, 1.27, 0.05);
+    const l = M(new THREE.CylinderGeometry(0.16, 0.16, 1.0, 6), texMat('timber', { color: 0xf0d0c0, fallback: 0x9a6238 }), -1.1 + i * 0.55, 1.27, 0.05);
     l.rotation.x = Math.PI / 2;
     g.add(l);
     logs.push(l);
@@ -856,9 +981,9 @@ export function makeTrees(spots) {
   const g = G();
   const n = spots.length;
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.2, 1, 5).translate(0, 0.5, 0), lam(0x4a3a40), n);
-  const low = new THREE.InstancedMesh(new THREE.ConeGeometry(1.15, 2.0, 7).translate(0, 1.7, 0), lam(0x9db4cc), n);
-  const mid = new THREE.InstancedMesh(new THREE.ConeGeometry(0.9, 1.7, 7).translate(0, 2.8, 0), lam(0xc4d4e6), n);
-  const top = new THREE.InstancedMesh(new THREE.ConeGeometry(0.6, 1.5, 7).translate(0, 3.8, 0), lam(0xe9f0f9), n);
+  const low = new THREE.InstancedMesh(new THREE.ConeGeometry(1.15, 2.0, 7).translate(0, 1.7, 0), texMat('pine', { color: 0xd4dce8, fallback: 0x9db4cc }), n);
+  const mid = new THREE.InstancedMesh(new THREE.ConeGeometry(0.9, 1.7, 7).translate(0, 2.8, 0), texMat('pine', { fallback: 0xc4d4e6 }), n);
+  const top = new THREE.InstancedMesh(new THREE.ConeGeometry(0.6, 1.5, 7).translate(0, 3.8, 0), texMat('pine', { fallback: 0xe9f0f9 }), n);
   spots.forEach(([x, z, s], i) => {
     _q.setFromEuler(_e.set(0, hash(i * 3.7) * 6, 0));
     _m4.compose(_v.set(x, 0, z), _q, _s.set(s, s, s));
@@ -875,9 +1000,9 @@ export function makeTrees(spots) {
 /** Stone-and-timber town wall with towers, for the final reveal. */
 export function makeTownWall(R) {
   const g = G();
-  const stone = lam(0x7f97c4);
-  const stoneDk = lam(0x62799f);
-  const trim = lam(0xa9c3ea);
+  const stone = texMat('wall_banner', { fallback: 0x7f97c4 });
+  const stoneDk = texMat('stone_blocks', { fallback: 0x62799f });
+  const trim = texMat('stone_blocks', { color: 0xdfe6f4, repeat: [2, 0.3], fallback: 0xa9c3ea });
   const segs = 22;
   for (let i = 0; i < segs; i++) {
     const a0 = (i / segs) * Math.PI * 2;
@@ -906,10 +1031,16 @@ export function makeTownWall(R) {
 export class Chunks {
   constructor(n, geo, colors) {
     this.n = n;
-    this.mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff }), n);
+    // Pink-red palettes are meat, pale ones split wood; the baked map carries the colour.
+    const avg = colors.reduce((a, c) => a.add(_c.set(c)), new THREE.Color(0, 0, 0)).multiplyScalar(1 / colors.length);
+    const map = tex(avg.g < 0.42 ? 'meat' : 'split_wood');
+    this.mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff, map }), n);
     this.mesh.castShadow = true;
     this.mesh.frustumCulled = false;
-    for (let i = 0; i < n; i++) this.mesh.setColorAt(i, _c.set(colors[i % colors.length]));
+    for (let i = 0; i < n; i++) {
+      if (map) this.mesh.setColorAt(i, _c.setRGB(1, 1, 1).offsetHSL(0, 0, (((i * 0.618) % 1) - 0.5) * 0.08));
+      else this.mesh.setColorAt(i, _c.set(colors[i % colors.length]));
+    }
     this.mesh.instanceColor.needsUpdate = true;
     this.mesh.count = 0;
   }

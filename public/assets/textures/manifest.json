@@ -465,7 +465,7 @@
    "alpha": false,
    "source": "procedural",
    "generator": "tools/assets/bake.py:parka_chief",
-   "use": "parka torso/sleeves per variant: u around (front at 0), v up; suffix = variant"
+   "use": "parka torso per variant (u around, front at u = 0; v up); _sleeve = the same cloth without the harness"
   },
   "parka_chief_n": {
    "file": "parka_chief_n.webp",
@@ -479,7 +479,21 @@
    "alpha": false,
    "source": "procedural",
    "generator": "tools/assets/bake.py:parka_chief_n",
-   "use": "parka torso/sleeves per variant: u around (front at 0), v up; suffix = variant"
+   "use": "parka torso per variant (u around, front at u = 0; v up); _sleeve = the same cloth without the harness"
+  },
+  "parka_chief_sleeve": {
+   "file": "parka_chief_sleeve.webp",
+   "size": [
+    512,
+    512
+   ],
+   "role": "albedo",
+   "wrap": "repeat",
+   "colorSpace": "srgb",
+   "alpha": false,
+   "source": "procedural",
+   "generator": "tools/assets/bake.py:parka_chief_sleeve",
+   "use": "parka torso per variant (u around, front at u = 0; v up); _sleeve = the same cloth without the harness"
   },
   "parka_end": {
    "file": "parka_end.webp",
@@ -493,7 +507,7 @@
    "alpha": false,
    "source": "procedural",
    "generator": "tools/assets/bake.py:parka_end",
-   "use": "parka torso/sleeves per variant: u around (front at 0), v up; suffix = variant"
+   "use": "parka torso per variant (u around, front at u = 0; v up); _sleeve = the same cloth without the harness"
   },
   "parka_end_n": {
    "file": "parka_end_n.webp",
@@ -507,7 +521,7 @@
    "alpha": false,
    "source": "procedural",
    "generator": "tools/assets/bake.py:parka_end_n",
-   "use": "parka torso/sleeves per variant: u around (front at 0), v up; suffix = variant"
+   "use": "parka torso per variant (u around, front at u = 0; v up); _sleeve = the same cloth without the harness"
   },
   "parka_orange": {
    "file": "parka_orange.webp",
@@ -521,7 +535,7 @@
    "alpha": false,
    "source": "procedural",
    "generator": "tools/assets/bake.py:parka_orange",
-   "use": "parka torso/sleeves per variant: u around (front at 0), v up; suffix = variant"
+   "use": "parka torso per variant (u around, front at u = 0; v up); _sleeve = the same cloth without the harness"
   },
   "parka_orange_n": {
    "file": "parka_orange_n.webp",
@@ -535,7 +549,7 @@
    "alpha": false,
    "source": "procedural",
    "generator": "tools/assets/bake.py:parka_orange_n",
-   "use": "parka torso/sleeves per variant: u around (front at 0), v up; suffix = variant"
+   "use": "parka torso per variant (u around, front at u = 0; v up); _sleeve = the same cloth without the harness"
   },
   "parka_recruit": {
    "file": "parka_recruit.webp",
@@ -549,7 +563,7 @@
    "alpha": false,
    "source": "procedural",
    "generator": "tools/assets/bake.py:parka_recruit",
-   "use": "parka torso/sleeves per variant: u around (front at 0), v up; suffix = variant"
+   "use": "parka torso per variant (u around, front at u = 0; v up); _sleeve = the same cloth without the harness"
   },
   "parka_recruit_n": {
    "file": "parka_recruit_n.webp",
@@ -563,7 +577,7 @@
    "alpha": false,
    "source": "procedural",
    "generator": "tools/assets/bake.py:parka_recruit_n",
-   "use": "parka torso/sleeves per variant: u around (front at 0), v up; suffix = variant"
+   "use": "parka torso per variant (u around, front at u = 0; v up); _sleeve = the same cloth without the harness"
   },
   "parka_red": {
    "file": "parka_red.webp",
@@ -577,7 +591,7 @@
    "alpha": false,
    "source": "procedural",
    "generator": "tools/assets/bake.py:parka_red",
-   "use": "parka torso/sleeves per variant: u around (front at 0), v up; suffix = variant"
+   "use": "parka torso per variant (u around, front at u = 0; v up); _sleeve = the same cloth without the harness"
   },
   "parka_red_n": {
    "file": "parka_red_n.webp",
@@ -591,7 +605,21 @@
    "alpha": false,
    "source": "procedural",
    "generator": "tools/assets/bake.py:parka_red_n",
-   "use": "parka torso/sleeves per variant: u around (front at 0), v up; suffix = variant"
+   "use": "parka torso per variant (u around, front at u = 0; v up); _sleeve = the same cloth without the harness"
+  },
+  "parka_red_sleeve": {
+   "file": "parka_red_sleeve.webp",
+   "size": [
+    512,
+    512
+   ],
+   "role": "albedo",
+   "wrap": "repeat",
+   "colorSpace": "srgb",
+   "alpha": false,
+   "source": "procedural",
+   "generator": "tools/assets/bake.py:parka_red_sleeve",
+   "use": "parka torso per variant (u around, front at u = 0; v up); _sleeve = the same cloth without the harness"
   },
   "pine": {
    "file": "pine.webp",
@@ -675,7 +703,7 @@
    "alpha": false,
    "source": "procedural",
    "generator": "tools/assets/bake.py:roof_gold",
-   "use": "orange camp roofs (warm state); same layout as roof_blue"
+   "use": "orange camp roofs (warm state): wooden shingles on a snowy deck, riveted trim; u across, v eave to ridge"
   },
   "roof_gold_n": {
    "file": "roof_gold_n.webp",
@@ -689,7 +717,7 @@
    "alpha": false,
    "source": "procedural",
    "generator": "tools/assets/bake.py:roof_gold_n",
-   "use": "orange camp roofs (warm state); same layout as roof_blue"
+   "use": "orange camp roofs (warm state): wooden shingles on a snowy deck, riveted trim; u across, v eave to ridge"
   },
   "roof_town": {
    "file": "roof_town.webp",
@@ -901,7 +929,7 @@
    "alpha": false,
    "source": "procedural",
    "generator": "tools/assets/bake.py:window",
-   "use": "multi-pane warm window (emissive), whole quad"
+   "use": "multi-pane window for the basic winMat; near-white panes so winMat.color sets the warmth"
   }
  }
 }
