@@ -529,8 +529,13 @@ def quilt(n, seed, lit, mid, dark, rows=3):
     fabric = spectral(n, seed, beta=1.4, fmin=8, fmax=200)
     rgb = ramp(folds * 0.6 + puff * 0.25 + fabric * 0.15, [(0, H(dark)), (0.5, H(mid)), (1, H(lit))])
     stitch = smoothstep(0.015, 0.0, np.minimum(f, 1 - f))
-    rgb = mix(rgb, col(H(dark), (n, n)), stitch * 0.3)
-    return rgb, folds * 0.6 + puff * 0.3 - stitch * 0.3
+    # vertical panel seams (side seams and two front panels) with a dashed top-stitch beside each
+    pu = np.mod(u * 4, 1)
+    seam = smoothstep(0.012, 0.0, np.minimum(pu, 1 - pu))
+    dash = smoothstep(0.008, 0.0, np.abs(np.minimum(pu, 1 - pu) - 0.03)) * (np.mod(v * 90, 1) < 0.6)
+    rgb = mix(rgb, col(H(dark), (n, n)), stitch * 0.3 + seam * 0.35)
+    rgb = mix(rgb, col(H(lit), (n, n)), dash * 0.35)
+    return rgb, folds * 0.6 + puff * 0.3 - stitch * 0.3 - seam * 0.3
 
 
 PARKAS = {
@@ -589,7 +594,9 @@ def fur_trim():
     clump = spectral(n, 251, beta=2.6, fmin=5, fmax=40)
     tufts = spectral(n, 253, beta=1.8, fmin=16, fmax=90)
     strands = spectral(n, 252, beta=1.4, fmin=10, fmax=200, stretch=(1, 6))
-    t = np.clip(clump * 0.55 + tufts * 0.25 + strands * 0.2, 0, 1)
+    f1, f2, _ = voronoi(n, 70, 254, jitter=0.9)
+    tuft = smoothstep(0.0, 0.6, (f2 - f1) / (f2 + 1e-6))
+    t = np.clip(clump * 0.45 + tufts * 0.2 + strands * 0.17 + tuft * 0.18, 0, 1)
     rgb = ramp(t, [(0, H('#a9acbf')), (0.45, H('#cbcedd')), (1, H('#e6e7ef'))])
     emit('fur_trim', ('', rgb, 'albedo'), ('_n', normal_from_height(t * 5, 1.0), 'normal'))
 
@@ -611,9 +618,15 @@ def face_map(n, beard):
         rgb = shade(rgb, 1 - lid)
     nose = smoothstep(0.035, 0.0, np.hypot(du, dv - 0.0))
     rgb = shade(rgb, 1 - nose * 0.08)
+    # a lit nose tip over a soft shadow below it, and a small mouth line
+    rgb = mix(rgb, col(H('#f7c8a4'), (h, w)), smoothstep(0.018, 0.0, np.hypot(du, (dv + 0.006) * 1.3)) * 0.5)
+    rgb = shade(rgb, 1 - smoothstep(0.03, 0.0, np.hypot(du * 0.8, dv - 0.03)) * 0.12)
+    mouth = smoothstep(0.008, 0.002, np.abs(dv - 0.075 + du * du * 2)) * (np.abs(du) < 0.05)
+    rgb = mix(rgb, col(H('#8a4a3e'), (h, w)), mouth * 0.7)
     if beard:
         mus = smoothstep(0.022, 0.01, np.abs(dv - 0.045 - np.abs(du) * 0.35)) * (np.abs(du) < 0.13)
-        rgb = mix(rgb, col(H('#6b3f2c'), (h, w)), mus.astype(np.float32))
+        strands = spectral((h, w), 262, beta=1.2, fmin=20, fmax=200, stretch=(6, 1))
+        rgb = mix(rgb, ramp(strands, [(0, H('#4f2e22')), (1, H('#8a5640'))]), mus.astype(np.float32))
     return rgb
 
 
@@ -630,23 +643,31 @@ def bear_fur():
     breakup = spectral(n, 271, beta=2.6, fmin=1.5, fmax=14)
     strands = spectral(n, 272, beta=1.4, fmin=12, fmax=300, stretch=(1, 8))
     clumps = spectral(n, 273, beta=2.0, fmin=8, fmax=60, stretch=(1, 3))
-    t = breakup * 0.7 + clumps * 0.2 + strands * 0.1
+    u, v = uv(n)
+    # Fur locks lying tailwards along v: overlapping soft flicks, lit at the tip and shadowed at the root, in
+    # staggered rows so the direction reads at a distance without a hard pattern.
+    rows, per = 40, 56
+    fv = v * rows + spectral(n, 274, beta=2.4, fmin=2, fmax=16) * 0.8
+    row = np.floor(fv)
+    fu = u * per + np.where(np.mod(row, 2) == 1, 0.5, 0) + spectral(n, 275, beta=2.2, fmin=3, fmax=24) * 0.6
+    lu, lv = fu - np.floor(fu) - 0.5, fv - row
+    lock = np.clip(1 - (lu * 2.2) ** 2 - (1 - lv) * 0.25, 0, 1) * lv
+    t = breakup * 0.55 + clumps * 0.17 + strands * 0.13 + lock * 0.15
     rgb = ramp(t, [(0, H('#b4b8c6')), (0.35, H('#dadce4')), (0.7, H('#e8eaf0')), (1, H('#f6f6f9'))])
     # v runs top (0) to underside (1) on the body spheres and down the legs: cool body shading into a
     # darker underbelly and paws, with the strand noise breaking up the boundary.
-    u, v = uv(n)
     belly = smoothstep(0.55, 0.95, v + (clumps - 0.5) * 0.12)
     rgb = mix(rgb, ramp(t, [(0, H('#a0a5b8')), (1, H('#c2c6d4'))]), belly * 0.6)
     rgb = mix(rgb, col(H('#6a6775'), (n, n)), smoothstep(0.92, 1.0, v) * 0.3)
-    emit('bear_fur', ('', rgb, 'albedo'), ('_n', normal_from_height((clumps * 0.7 + strands * 0.3) * 3, 1.0), 'normal'))
+    emit('bear_fur', ('', rgb, 'albedo'), ('_n', normal_from_height((clumps * 0.5 + strands * 0.25 + lock * 0.25) * 3, 1.0), 'normal'))
 
 
 @recipe('bear_scales', 1024, use='armoured bear back and flanks: overlapping pangolin scales; v runs head (0) to tail (1)')
 def bear_scales():
     # Overlapping pangolin scales: rows of rounded plates whose free edge points tailwards (v+). Head-side rows
-    # lie on top, so each pixel belongs to the head-most disc covering it; that tiles exactly (16 rows x 9 columns).
+    # lie on top, so each pixel belongs to the head-most disc covering it; that tiles exactly (12 rows x 7 columns).
     n = 1024
-    rows, cols = 16, 9
+    rows, cols = 12, 7
     rh, cw = n / rows, n / cols
     R = cw * 0.6
     yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
@@ -673,10 +694,14 @@ def bear_scales():
             dyv = np.where(inside, dy, dyv)
             tone = np.where(inside, tv, tone)
             covered |= inside
-    edge = smoothstep(0.22, 0.04, hgt)
-    t = np.clip(0.95 - np.clip(dyv, 0, 1) * 0.45 + (tone - 0.5) * 0.25, 0, 1) * (0.55 + 0.45 * np.sqrt(hgt))
+    edge = smoothstep(0.16, 0.02, hgt)
+    # the reference plates catch a pale rim along their free (tailward) edge just above the crevice
+    rim = smoothstep(0.1, 0.24, hgt) * smoothstep(0.42, 0.26, hgt) * smoothstep(0.1, 0.5, dyv)
+    grain = spectral(n, 284, beta=1.6, fmin=20, fmax=200)
+    t = np.clip(0.95 - np.clip(dyv, 0, 1) * 0.4 + (tone - 0.5) * 0.22 + (grain - 0.5) * 0.06, 0, 1) * (0.6 + 0.4 * np.sqrt(hgt))
     rgb = ramp(t, [(0, H('#7c7f9c')), (0.3, H('#9195b1')), (0.6, H('#b2b6ca')), (0.85, H('#d5dae9')), (1, H('#e4e8f2'))])
-    rgb = mix(rgb, col(H('#6a6986'), (n, n)), edge * 0.9)
+    rgb = mix(rgb, col(H('#eef1f8'), (n, n)), rim * 0.45)
+    rgb = mix(rgb, col(H('#6a6986'), (n, n)), edge * 0.65)
     emit('bear_scales', ('', rgb, 'albedo'), ('_n', normal_from_height(gauss_blur(hgt, 1.5) * 5, 1.0), 'normal'))
 
 

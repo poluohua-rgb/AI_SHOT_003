@@ -426,6 +426,15 @@ export function makeSurvivor({ color = PAL.parka, scale = 1, beard = false, legs
   torso.add(M(new THREE.CylinderGeometry(0.425, 0.425, 0.13, 12), fur, 0, 0.04, 0));
   torso.add(M(new THREE.BoxGeometry(0.11, 0.66, 0.05), fur, 0, 0.42, 0.36));
   torso.add(M(new THREE.CylinderGeometry(0.375, 0.385, 0.08, 12), leather, 0, 0.33, 0));
+  if (recruit) {
+    // ammunition pouches on the belt
+    const pouchGeo = new THREE.BoxGeometry(0.13, 0.12, 0.08);
+    for (const a of [-0.5, 0.5]) {
+      const p = M(pouchGeo, leather, Math.sin(a) * 0.39, 0.29, Math.cos(a) * 0.39);
+      p.rotation.y = a;
+      torso.add(p);
+    }
+  }
   if (harness) {
     // Cross-chest harness: two tilted open bands read as an X on the chest and on the back.
     const bandGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.075, 16, 1, true);
@@ -490,8 +499,13 @@ export function makeSurvivor({ color = PAL.parka, scale = 1, beard = false, legs
 
   // Rifle held along the right arm.
   const rifle = G(0, -0.6, 0);
-  rifle.add(M(new THREE.BoxGeometry(0.07, 1.15, 0.07), lam(0x2a2226), 0, -0.4, 0));
-  rifle.add(M(new THREE.BoxGeometry(0.09, 0.4, 0.12), lam(PAL.woodDark), 0, 0.05, -0.02));
+  rifle.add(M(new THREE.CylinderGeometry(0.03, 0.035, 1.15, 6), texMat('dark_iron', { repeat: [0.25, 1], fallback: 0x2a2226 }), 0, -0.4, 0));
+  rifle.add(M(new THREE.BoxGeometry(0.09, 0.4, 0.12), texMat('planks', { color: 0xa06a4a, repeat: [0.3, 0.5], fallback: PAL.woodDark }), 0, 0.05, -0.02));
+  rifle.add(M(new THREE.BoxGeometry(0.1, 0.05, 0.08), texMat('dark_iron', { repeat: [0.2, 0.2], fallback: 0x2a2226 }), 0, -0.18, -0.01));
+  // leather sling from the stock to the barrel band
+  const sling = M(new THREE.BoxGeometry(0.03, 0.62, 0.012), leather, 0, -0.16, -0.075);
+  sling.rotation.x = -0.08;
+  rifle.add(sling);
   rifle.visible = false;
   armR.add(rifle);
 
