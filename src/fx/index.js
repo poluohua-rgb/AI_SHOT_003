@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { glowTexture, radialTex } from './models.js';
-import { hash } from './util.js';
+import { glowTexture, radialTex } from '../assets/models.js';
+import { hash } from '../util.js';
 
 /** Fixed pool of camera-facing sprites that is refilled every frame. */
 export class SpritePool {

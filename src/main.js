@@ -3,8 +3,9 @@ import '@fontsource/fredoka/600.css';
 import '@fontsource/fredoka/700.css';
 import '@fontsource/lilita-one/400.css';
 import './style.css';
-import * as THREE from 'three';
 import { Hud } from './hud.js';
+import { createRenderer } from './render/pipeline.js';
+import { loadAssets } from './assets/index.js';
 import { Director, DURATION } from './director.js';
 
 const params = new URLSearchParams(location.search);
@@ -13,13 +14,10 @@ if (capture) document.body.classList.add('capture');
 
 const stage = document.getElementById('stage');
 const canvas = document.getElementById('gl');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: capture });
-renderer.setPixelRatio(capture ? 1 : Math.min(window.devicePixelRatio || 1, 2));
-renderer.setSize(720, 900, false);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const renderer = createRenderer(canvas, { capture });
 
 const hud = new Hud(document.getElementById('hud'));
+const assetsReady = loadAssets(renderer);
 const director = new Director(renderer, hud);
 
 function draw(t) {
@@ -28,6 +26,7 @@ function draw(t) {
 }
 
 const ready = (async () => {
+  await assetsReady;
   await Promise.all([
     document.fonts.load('27px "Lilita One"'),
     document.fonts.load('600 20px "Fredoka"'),

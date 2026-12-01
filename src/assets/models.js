@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { hash, clamp } from './util.js';
+import { hash, clamp } from '../util.js';
 
 export const PAL = {
   snow: 0xf1f5fb,
