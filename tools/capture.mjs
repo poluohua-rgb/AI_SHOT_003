@@ -37,7 +37,8 @@ page.on('pageerror', (e) => console.error('PAGE ERROR', e.message));
 page.on('console', (m) => {
   if (m.type() === 'error') console.error('CONSOLE', m.text());
 });
-await page.goto(`${url}?capture=1`, { waitUntil: 'networkidle0' });
+const join = url.includes('?') ? '&' : '?';
+await page.goto(`${url}${join}capture=1`, { waitUntil: 'networkidle0' });
 await page.evaluate(() => window.__ready);
 
 const named = process.argv.includes('--times');

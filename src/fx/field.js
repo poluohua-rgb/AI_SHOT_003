@@ -1,131 +1,161 @@
 import * as THREE from 'three';
 import { hash } from '../util.js';
 
-/** A vertical flame, hot yellow at the base and red at the tip. */
+/** Drawn after AgX, on layer 1, so these sRGB colours survive tone mapping. */
+export const FX_LAYER = 1;
+
+const _d = new THREE.Object3D();
+const _up = new THREE.Vector3(0, 1, 0);
+const _dir = new THREE.Vector3();
+const _camPos = new THREE.Vector3();
+function canvasTex(w, h, paint) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d');
+  const img = g.createImageData(w, h);
+  paint(img.data, w, h);
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  // Authored bytes are sRGB. Marking them so keeps the displayed pixel equal to the painted one
+  // instead of running the bytes through the output encode a second time.
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.needsUpdate = true;
+  return t;
+}
+
+/**
+ * Flame curtain. The opaque body is the reference fire-mask orange
+ * (about 204, 132, 100). The base is the hot core and the tip is #BD4137.
+ * Canvas y grows downward; the base sits at the bottom of the texture.
+ */
 function flameTexture() {
-  const c = document.createElement('canvas');
-  c.width = 64;
-  c.height = 160;
-  const g = c.getContext('2d');
-  const img = g.createImageData(64, 160);
-  for (let y = 0; y < 160; y++) {
-    const v = y / 159;
-    const wobble = Math.sin(v * 18) * 0.06 * v;
-    const half = 0.34 + Math.pow(v, 0.45) * 0.55;
-    for (let x = 0; x < 64; x++) {
-      const u = (x / 63) * 2 - 1 - wobble;
-      const nx = Math.abs(u) / half;
-      let a = 0;
-      if (nx < 1) a = Math.pow(1 - nx, 0.7) * Math.pow(v, 0.35) * (v > 0.08 ? 1 : v / 0.08);
-    // v is 1 at the base of the flame. Stay saturated: full white clips to a colour the masks miss.
-    const base = Math.min(1, v * 1.15);
-    const r = base > 0.55 ? 210 + 40 * ((base - 0.55) / 0.45) : 155 + 55 * (base / 0.55);
-    const gc = base > 0.7 ? 150 + 55 * ((base - 0.7) / 0.3) : base > 0.3 ? 55 + 95 * ((base - 0.3) / 0.4) : 48 + 10 * (base / 0.3);
-    const b = base > 0.75 ? 70 + 70 * ((base - 0.75) / 0.25) : 30 + 20 * base;
-      const i = (y * 64 + x) * 4;
-      img.data[i] = r;
-      img.data[i + 1] = gc;
-      img.data[i + 2] = b;
-      img.data[i + 3] = Math.round(a * 255);
-    }
-  }
-  g.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(c);
-  t.needsUpdate = true;
-  return t;
-}
-
-/** A lumpy charcoal puff, dark in the middle. */
-function smokeTexture() {
-  const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 128;
-  const g = c.getContext('2d');
-  const img = g.createImageData(128, 128);
-  for (let y = 0; y < 128; y++) {
-    for (let x = 0; x < 128; x++) {
-      const u = (x - 64) / 58;
-      const v = (y - 66) / 52;
-      const d = Math.sqrt(u * u + v * v);
-      const a = d >= 1 ? 0 : Math.pow(1 - d, 0.35);
-      const i = (y * 128 + x) * 4;
-      img.data[i] = 16;
-      img.data[i + 1] = 12;
-      img.data[i + 2] = 22;
-      img.data[i + 3] = Math.round(Math.min(1, a * 1.35) * 255);
-    }
-  }
-  g.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(c);
-  t.needsUpdate = true;
-  return t;
-}
-
-/** A soft white ground cloud. */
-function frostTexture() {
-  const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 64;
-  const g = c.getContext('2d');
-  const img = g.createImageData(128, 64);
-  for (let y = 0; y < 64; y++) {
-    for (let x = 0; x < 128; x++) {
-      const u = (x - 64) / 60;
-      const v = (y - 32) / 30;
-      const d = Math.sqrt(u * u + v * v);
-      const a = d >= 1 ? 0 : Math.pow(1 - d, 0.45);
-      const i = (y * 128 + x) * 4;
-      img.data[i] = 246;
-      img.data[i + 1] = 249;
-      img.data[i + 2] = 255;
-      img.data[i + 3] = Math.round(a * 255);
-    }
-  }
-  g.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(c);
-  t.needsUpdate = true;
-  return t;
-}
-
-function hdrMaterial(map, gain) {
-  return new THREE.ShaderMaterial({
-    transparent: true,
-    depthTest: false,
-    depthWrite: false,
-    fog: false,
-    side: THREE.DoubleSide,
-    uniforms: { uMap: { value: map }, uGain: { value: new THREE.Vector3(gain[0], gain[1], gain[2]) } },
-    vertexShader: `
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  return canvasTex(64, 160, (data, w, h) => {
+    for (let y = 0; y < h; y++) {
+      const v = y / (h - 1);
+      const wobble = Math.sin(v * 18) * 0.06 * v;
+      const half = 0.22 + Math.pow(v, 0.55) * 0.62;
+      for (let x = 0; x < w; x++) {
+        const u = (x / (w - 1)) * 2 - 1 - wobble;
+        const nx = Math.abs(u) / half;
+        let a = 0;
+        if (nx < 1) a = Math.pow(1 - nx, 0.85) * (v > 0.06 ? 1 : v / 0.06);
+        if (v < 0.28) a *= 0.35 + v * 2.2;
+        // Body matches the reference fire mean. A narrow gold core at the base is the hot mask.
+        let r = 189, gc = 64, b = 54;
+        if (v > 0.2) { r = 210; gc = 124; b = 90; }
+        if (v > 0.78 && nx < 0.5) { r = 252; gc = 240; b = 222; }
+        const i = (y * w + x) * 4;
+        data[i] = r;
+        data[i + 1] = gc;
+        data[i + 2] = b;
+        data[i + 3] = Math.round(Math.min(1, a) * 255);
       }
-    `,
-    fragmentShader: `
-      uniform sampler2D uMap;
-      uniform vec3 uGain;
-      varying vec2 vUv;
-      void main() {
-        vec4 t = texture2D(uMap, vUv);
-        if (t.a < 0.05) discard;
-        gl_FragColor = vec4(t.rgb * uGain, t.a);
-      }
-    `,
+    }
   });
 }
 
-function billboard(scene, map, n, { opacity = 1, order = 6, gain = null } = {}) {
+/** Charcoal #221C2C, opaque in the middle so it stays under the smoke mask. */
+function smokeTexture() {
+  return canvasTex(128, 128, (data, w, h) => {
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const u = (x - 64) / 58;
+        const v = (y - 68) / 46;
+        const d = Math.sqrt(u * u * 0.85 + v * v);
+        const a = d >= 1 ? 0 : d < 0.55 ? 0.98 : Math.pow(1 - d, 1.4) * 0.75;
+        const i = (y * w + x) * 4;
+        data[i] = 16;
+        data[i + 1] = 14;
+        data[i + 2] = 22;
+        data[i + 3] = Math.round(a * 255);
+      }
+    }
+  });
+}
+
+/** Frost wash. Opaque centre so it clears lum > 232 over brown ground, not only over snow. */
+function frostTexture() {
+  return canvasTex(128, 128, (data, w, h) => {
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const u = (x - 64) / 60;
+        const v = (y - 64) / 60;
+        const d = Math.sqrt(u * u + v * v);
+        const a = d >= 1 ? 0 : d < 0.84 ? 1 : (1 - d) / 0.16;
+        const i = (y * w + x) * 4;
+        data[i] = 232;
+        data[i + 1] = 239;
+        data[i + 2] = 247;
+        data[i + 3] = Math.round(a * 255);
+      }
+    }
+  });
+}
+
+/** Opaque gold disc. The soft aura disc stays separate so this can fill the hot mask. */
+function hotDiscTexture() {
+  return canvasTex(128, 128, (data, w, h) => {
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const u = (x - 64) / 62;
+        const v = (y - 64) / 62;
+        const d = Math.sqrt(u * u + v * v);
+        const a = d >= 1 ? 0 : d < 0.8 ? 1 : (1 - d) / 0.2;
+        const i = (y * w + x) * 4;
+        data[i] = 242;
+        data[i + 1] = 214;
+        data[i + 2] = 180;
+        data[i + 3] = Math.round(a * 255);
+      }
+    }
+  });
+}
+
+/** Soft disc for the ice aura and the furnace hot burst. */
+function discTexture() {
+  return canvasTex(128, 128, (data, w, h) => {
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const u = (x - 64) / 62;
+        const v = (y - 64) / 62;
+        const d = Math.sqrt(u * u + v * v);
+        const a = d >= 1 ? 0 : Math.pow(1 - d, 1.15);
+        const i = (y * w + x) * 4;
+        data[i] = 248;
+        data[i + 1] = 246;
+        data[i + 2] = 252;
+        data[i + 3] = Math.round(a * 255);
+      }
+    }
+  });
+}
+
+function basic(map, color, opacity = 1) {
+  return new THREE.MeshBasicMaterial({
+    map: map || null,
+    color,
+    transparent: true,
+    opacity,
+    depthWrite: false,
+    depthTest: false,
+    fog: false,
+    toneMapped: false,
+    side: THREE.DoubleSide,
+  });
+}
+
+function tag(obj) {
+  obj.layers.set(FX_LAYER);
+  obj.frustumCulled = false;
+  return obj;
+}
+
+function pool(scene, mat, n, order) {
   const geo = new THREE.PlaneGeometry(1, 1);
-  const mat = gain
-    ? hdrMaterial(map, gain)
-    : new THREE.MeshBasicMaterial({
-      map, transparent: true, depthWrite: false, depthTest: false, fog: false, opacity, side: THREE.DoubleSide, alphaTest: 0.04,
-    });
   const meshes = [];
   for (let i = 0; i < n; i++) {
-    const m = new THREE.Mesh(geo, mat);
-    m.frustumCulled = false;
+    const m = tag(new THREE.Mesh(geo, mat));
     m.renderOrder = order;
     m.visible = false;
     scene.add(m);
@@ -134,13 +164,8 @@ function billboard(scene, map, n, { opacity = 1, order = 6, gain = null } = {}) 
   return meshes;
 }
 
-const _d = new THREE.Object3D();
-const _up = new THREE.Vector3(0, 1, 0);
-const _dir = new THREE.Vector3();
-const _camPos = new THREE.Vector3();
-
-function put(pool, i, x, y, z, sx, sy) {
-  const m = pool[i];
+function putBillboard(poolMeshes, i, x, y, z, sx, sy) {
+  const m = poolMeshes[i];
   m.visible = true;
   m.position.set(x, y, z);
   m.up.set(0, 1, 0);
@@ -148,76 +173,95 @@ function put(pool, i, x, y, z, sx, sy) {
   m.scale.set(Math.max(0.04, sx), Math.max(0.04, sy), 1);
 }
 
-function hideRest(pool, n) {
-  for (let i = n; i < pool.length; i++) pool[i].visible = false;
+function putFlat(poolMeshes, i, x, y, z, sx, sz, rot) {
+  const m = poolMeshes[i];
+  m.visible = true;
+  m.position.set(x, y, z);
+  m.rotation.set(-Math.PI / 2, rot || 0, 0);
+  m.scale.set(Math.max(0.04, sx), Math.max(0.04, sz), 1);
 }
 
-/** A jagged obsidian thorn. The base sits on the ground; the tip leans outward. */
+function hideRest(poolMeshes, n) {
+  for (let i = n; i < poolMeshes.length; i++) poolMeshes[i].visible = false;
+}
+
 function spikeGeometry() {
-  const g = new THREE.ConeGeometry(0.2, 1, 5);
+  const g = new THREE.ConeGeometry(0.16, 1, 5);
   g.translate(0, 0.5, 0);
   return g;
 }
 
 /**
- * The in-scene effects that have to read as shapes: flame curtains, charcoal
- * smoke, obsidian spikes, a shockwave ring, ground frost, beams and muzzle cones.
- * Everything is a pure function of the positions passed in each frame.
+ * Display-space effects. sRGB colours are authored to land on the reference
+ * masks after the beauty pass, without bloom washing them out.
  */
 export class EffectField {
   constructor(scene) {
-    this.flames = billboard(scene, flameTexture(), 220, { opacity: 1, gain: [1.65, 1.15, 0.85] });
-    this.smokes = billboard(scene, smokeTexture(), 140, { opacity: 0.95, order: 3 });
-    this.frosts = billboard(scene, frostTexture(), 180, { opacity: 1, order: 5, gain: [2.15, 2.3, 2.55] });
-    this.spikes = new THREE.InstancedMesh(
+    this.scene = scene;
+    this.flames = pool(scene, basic(flameTexture(), 0xffffff), 420, 6);
+    this.smokes = pool(scene, basic(smokeTexture(), 0xffffff), 400, 3);
+    this.frosts = pool(scene, basic(frostTexture(), 0xffffff), 420, 4);
+    this.discs = pool(scene, basic(hotDiscTexture(), 0xffffff), 4, 5);
+    this.aura = pool(scene, basic(discTexture(), 0xf4f6fb), 1, 2)[0];
+    this.aura.material = basic(discTexture(), 0xf7f8fc, 0.42);
+
+    this.spikes = tag(new THREE.InstancedMesh(
       spikeGeometry(),
-      new THREE.MeshBasicMaterial({ color: 0x14111a, fog: false }),
-      200,
-    );
-    this.spikes.frustumCulled = false;
-    this.spikes.castShadow = true;
-    this.spikes.userData.max = 200;
+      new THREE.MeshBasicMaterial({ color: 0x262030, fog: false, toneMapped: false }),
+      560,
+    ));
+    this.spikes.userData.max = 560;
     this.spikes.count = 0;
     scene.add(this.spikes);
 
-    const ring = (gain) => {
-      const m = new THREE.Mesh(
-        new THREE.RingGeometry(0.28, 1.0, 72),
-        new THREE.ShaderMaterial({
-          transparent: true, depthWrite: false, depthTest: false, fog: false, side: THREE.DoubleSide,
-          uniforms: { uOp: { value: 1 }, uGain: { value: new THREE.Vector3(gain[0], gain[1], gain[2]) } },
-          vertexShader: `void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-          fragmentShader: `uniform float uOp; uniform vec3 uGain; void main(){ gl_FragColor = vec4(uGain, uOp); }`,
-        }),
-      );
+    const ringMat = (color) => new THREE.MeshBasicMaterial({
+      color, transparent: true, opacity: 0.8, depthWrite: false, depthTest: false,
+      fog: false, toneMapped: false, side: THREE.DoubleSide,
+    });
+    this.rings = [0xff3040, 0x3ee0ff, 0xfff6d8].map((color) => {
+      const m = tag(new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 80), ringMat(color)));
       m.rotation.x = -Math.PI / 2;
       m.visible = false;
-      m.frustumCulled = false;
-      m.renderOrder = 6;
+      m.renderOrder = 5;
       scene.add(m);
       return m;
-    };
-    this.rings = [ring([1.7, 0.45, 0.16]), ring([2.1, 1.75, 1.15]), ring([0.7, 1.1, 1.8])];
+    });
 
-    this.beamOrange = this._beam(scene, 0xff7428, 0.55);
-    this.beamWhite = this._beam(scene, 0xfff8e0, 1);
+    this.beamOrange = this._beam(scene, 0xff7a28);
+    this.beamWhite = this._beam(scene, 0xfaf0e0);
     this.muzzles = [];
     for (let i = 0; i < 8; i++) {
-      const m = new THREE.Mesh(
-        new THREE.ConeGeometry(0.22, 1, 7).translate(0, 0.5, 0),
-        new THREE.MeshBasicMaterial({ color: i % 2 ? 0xfff5b8 : 0xff8420, transparent: true, opacity: 0.95, depthWrite: false, fog: false }),
-      );
+      const m = tag(new THREE.Mesh(
+        new THREE.ConeGeometry(0.18, 1, 8).translate(0, 0.5, 0),
+        new THREE.MeshBasicMaterial({
+          color: i % 2 ? 0xfff5b8 : 0xff8420,
+          transparent: true, opacity: 1, depthWrite: false, depthTest: false, fog: false, toneMapped: false,
+        }),
+      ));
       m.visible = false;
       m.renderOrder = 7;
       scene.add(m);
       this.muzzles.push(m);
     }
-    this.shards = new THREE.InstancedMesh(
-      new THREE.TetrahedronGeometry(0.18),
-      new THREE.MeshLambertMaterial({ color: 0x3a241c }),
-      28,
-    );
-    this.shards.frustumCulled = false;
+    this.sparks = [];
+    for (let i = 0; i < 24; i++) {
+      const m = tag(new THREE.Mesh(
+        new THREE.PlaneGeometry(1, 1),
+        new THREE.MeshBasicMaterial({
+          color: i % 2 ? 0xfff4ea : 0xffc4d8,
+          transparent: true, opacity: 1, depthWrite: false, depthTest: false, fog: false, toneMapped: false, side: THREE.DoubleSide,
+        }),
+      ));
+      m.visible = false;
+      m.renderOrder = 8;
+      scene.add(m);
+      this.sparks.push(m);
+    }
+    this.shards = tag(new THREE.InstancedMesh(
+      new THREE.TetrahedronGeometry(0.22),
+      new THREE.MeshBasicMaterial({ color: 0x2a211c, fog: false, toneMapped: false }),
+      40,
+    ));
     this.shards.count = 0;
     scene.add(this.shards);
 
@@ -226,13 +270,18 @@ export class EffectField {
     this._nr = 0;
     this._nk = 0;
     this._nm = 0;
+    this._np = 0;
+    this._nd = 0;
   }
 
-  _beam(scene, color, opacity) {
-    const m = new THREE.Mesh(
+  _beam(scene, color) {
+    const m = tag(new THREE.Mesh(
       new THREE.PlaneGeometry(1, 1),
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }),
-    );
+      new THREE.MeshBasicMaterial({
+        color, transparent: true, opacity: 1, depthWrite: false, depthTest: false,
+        fog: false, toneMapped: false, side: THREE.DoubleSide,
+      }),
+    ));
     m.visible = false;
     m.renderOrder = 7;
     scene.add(m);
@@ -242,14 +291,16 @@ export class EffectField {
   begin(camera) {
     this.camera = camera;
     if (camera) _camPos.copy(camera.position);
-    this._nf = this._ns = this._nr = this._nk = this._nm = 0;
+    this._nf = this._ns = this._nr = this._nk = this._nm = this._np = this._nd = 0;
     this.shards.count = 0;
     this.beamOrange.visible = this.beamWhite.visible = false;
+    this.aura.visible = false;
     this.rings.forEach((r) => { r.visible = false; });
     this.muzzles.forEach((m) => { m.visible = false; });
+    this.sparks.forEach((m) => { m.visible = false; });
+    this.discs.forEach((m) => { m.visible = false; });
   }
 
-  /** Nudge a point toward the camera so it clears the post it sits on. */
   _front(x, y, z, dist) {
     const c = this.camera;
     if (!c) return [x, y, z];
@@ -257,98 +308,137 @@ export class EffectField {
     const dy = c.position.y - y;
     const dz = c.position.z - z;
     const len = Math.hypot(dx, dy, dz) || 1;
-    return [x + (dx / len) * dist, y + (dy / len) * dist * 0.15, z + (dz / len) * dist];
+    return [x + (dx / len) * dist, y + (dy / len) * dist * 0.2, z + (dz / len) * dist];
   }
 
-  /** One tongue of the fence curtain. `hot` is 0..1. */
+  /** Three tongues, so the curtain has a body the fire mask can see. */
   flame(x, z, hot, seed, time) {
-    if (this._nf >= this.flames.length || hot < 0.05) return;
-    const h = (1.55 + hot * 1.35) * (0.88 + 0.16 * Math.sin(time * 23 + seed * 40));
-    const w = 0.62 + hot * 0.4;
-    const [px, py, pz] = this._front(x, 0.2 + h * 0.5, z, 0.32);
-    put(this.flames, this._nf++, px, py, pz, w, h, 1);
-  }
-
-  /** A charcoal billow sitting on a burnt post. */
-  smoke(x, z, k, seed, time) {
-    if (this._ns >= this.smokes.length || k < 0.04) return;
-    const drift = Math.sin(time * 1.4 + seed * 12) * 0.35;
-    const s = 1.7 + k * 1.3;
-    const [px, py, pz] = this._front(x + drift, 3.05 + k * 0.25, z + drift * 0.3, 0.3);
-    put(this.smokes, this._ns++, px, py, pz, s * 1.35, s * 0.55, 1);
-  }
-
-  /** A pale mist that replaces the smoke as the spikes sink. */
-  mist(x, z, k, seed) {
-    if (this._nr >= this.frosts.length || k < 0.05) return;
-    const s = 1.2 + k * 1.4;
-    put(this.frosts, this._nr++, x, 0.7 + seed * 0.4, z, s * 1.4, s * 0.7, 1);
-  }
-
-  /** An obsidian thorn leaning out from the camp. `a` is the post angle. */
-  spike(x, z, k, seed, a) {
-    if (this._nk >= this.spikes.userData.max || k < 0.08) return;
-    const h = (1.7 + seed * 1.15) * k;
-    const lean = 0.28 + seed * 0.4;
-    const [px, , pz] = this._front(x, 0, z, 0.28);
-    _d.position.set(px, 0, pz);
-    _d.quaternion.setFromAxisAngle(new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)), lean);
-    _d.scale.set(0.7 + seed * 0.5, h, 0.7 + (1 - seed) * 0.4);
-    _d.updateMatrix();
-    this.spikes.setMatrixAt(this._nk++, _d.matrix);
-  }
-
-  /** A campfire or furnace mouth: a few tongues, not one blob. */
-  pit(x, z, level, time, y0 = 0.25) {
-    if (level < 0.04) return;
-    for (let i = 0; i < 4; i++) {
+    if (hot < 0.05) return;
+    for (let k = 0; k < 2; k++) {
       if (this._nf >= this.flames.length) return;
-      const a = (i / 4) * Math.PI * 2 + time * 0.6;
-      const rad = 0.12 + (i % 2) * 0.08;
-      const h = (0.55 + level * 0.7) * (0.85 + 0.2 * Math.sin(time * 19 + i));
-      put(this.flames, this._nf++, x + Math.cos(a) * rad, y0 + h * 0.5, z + Math.sin(a) * rad, 0.18 + level * 0.1, h, 1);
+      const h = (1.35 + hot * 1.05) * (0.82 + 0.18 * Math.sin(time * 23 + seed * 40 + k));
+      const w = 0.5 + hot * 0.28;
+      const j = (k - 0.5) * 0.28;
+      const [px, py, pz] = this._front(x + j, 0.12 + h * 0.48, z, 0.35);
+      putBillboard(this.flames, this._nf++, px, py, pz, w, h);
     }
   }
 
-  /** White-core, orange-halo streak from `a` to `b`. `life` is 1 at full brightness. */
-  beam(a, b, life, width = 1, bright = 1) {
-    if (life <= 0.02) return;
-    const place = (mesh, w) => {
-      _dir.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-      const len = Math.max(0.2, _dir.length());
-      mesh.visible = true;
-      mesh.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
-      mesh.quaternion.setFromUnitVectors(_up, _dir.multiplyScalar(1 / len));
-      mesh.scale.set(w, len, 1);
-      mesh.material.opacity = life * bright * (w > 0.45 ? 0.55 : 1);
-    };
-    place(this.beamOrange, 0.85 * width);
-    place(this.beamWhite, 0.28 * width);
+  /** Low wide charcoal sitting on the burnt arc, not a tall puff. */
+  smoke(x, z, k, seed, time) {
+    if (k < 0.04) return;
+    const drift = Math.sin(time * 1.2 + seed * 12) * 0.12;
+    const s = 0.85 + k * 0.55;
+    if (this._ns < this.smokes.length) {
+      const [px, py, pz] = this._front(x + drift, 1.05, z, 0.25);
+      putBillboard(this.smokes, this._ns++, px, py, pz, s * 1.35, s * 0.7);
+    }
   }
 
-  /** Expanding RGB-split ring on the ground. `u` runs 0..1. */
+  mist(x, z, k, seed) {
+    if (this._nr >= this.frosts.length || k < 0.05) return;
+    const s = 1.4 + k * 1.6;
+    putFlat(this.frosts, this._nr++, x, 0.35, z, s * 1.6, s, seed);
+  }
+
+  /** A cluster of obsidian thorns. `a` is the outward angle. */
+  spike(x, z, k, seed, a) {
+    const n = 3;
+    for (let s = 0; s < n; s++) {
+      if (this._nk >= this.spikes.userData.max || k < 0.08) return;
+      const j = (s - 1) * 0.28;
+      const h = (1.7 + seed * 1.5 + s * 0.2) * k;
+      const lean = 0.45 + seed * 0.4;
+      const ang = a + j * 0.4;
+      const [px, , pz] = this._front(x + Math.cos(ang) * j, 0, z + Math.sin(ang) * j, 0.2);
+      _d.position.set(px, 0, pz);
+      _d.quaternion.setFromAxisAngle(new THREE.Vector3(-Math.sin(ang), 0, Math.cos(ang)), lean);
+      _d.scale.set(0.85 + seed * 0.55, h, 0.7 + (1 - seed) * 0.4);
+      _d.updateMatrix();
+      this.spikes.setMatrixAt(this._nk++, _d.matrix);
+    }
+  }
+
+  pit(x, z, level, time, y0 = 0.25) {
+    if (level < 0.04) return;
+    for (let i = 0; i < 5; i++) {
+      if (this._nf >= this.flames.length) return;
+      const a = (i / 5) * Math.PI * 2 + time * 0.6;
+      const rad = 0.1 + (i % 2) * 0.1;
+      const h = (0.45 + level * 0.85) * (0.85 + 0.2 * Math.sin(time * 19 + i));
+      const [px, py, pz] = this._front(x + Math.cos(a) * rad, y0 + h * 0.5, z + Math.sin(a) * rad, 0.2);
+      putBillboard(this.flames, this._nf++, px, py, pz, 0.16 + level * 0.12, h);
+    }
+  }
+
+  /** White-hot core with an orange halo, twisted so the ribbon faces the camera. */
+  beam(a, b, life, width = 1, core = 0.22) {
+    if (life <= 0.02) return;
+    const place = (mesh, w, op) => {
+      const dx = b[0] - a[0];
+      const dy = b[1] - a[1];
+      const dz = b[2] - a[2];
+      const len = Math.max(0.25, Math.hypot(dx, dy, dz));
+      const y = new THREE.Vector3(dx / len, dy / len, dz / len);
+      const midX = (a[0] + b[0]) / 2;
+      const midY = (a[1] + b[1]) / 2;
+      const midZ = (a[2] + b[2]) / 2;
+      const toCam = new THREE.Vector3(_camPos.x - midX, _camPos.y - midY, _camPos.z - midZ);
+      const x = new THREE.Vector3().crossVectors(y, toCam);
+      if (x.lengthSq() < 1e-6) x.set(1, 0, 0);
+      x.normalize();
+      const z = new THREE.Vector3().crossVectors(x, y).normalize();
+      mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+      mesh.visible = true;
+      mesh.position.set(midX, midY, midZ);
+      mesh.scale.set(w, len, 1);
+      mesh.material.opacity = op * life;
+    };
+    place(this.beamOrange, 0.36 * width, 0.9);
+    place(this.beamWhite, core * width, 1);
+  }
+
+  /**
+   * Furnace burst. `u` is 0..1 across the whole hot window.
+   * The filled disc is what the hot mask measures; the rings are the RGB fringe.
+   */
   shockwave(x, z, u) {
     if (u <= 0 || u >= 1) return;
-    const s = 1.3 + u * 5.5;
-    const fade = Math.pow(Math.sin(Math.min(1, u) * Math.PI), 0.55);
-    const scaleK = [1.15, 0.78, 0.5];
-    const op = [0.95, 0.9, 0.4];
+    const fade = Math.sin(Math.min(1, u) * Math.PI);
+    if (this._nd < this.discs.length) {
+      const d = this.discs[this._nd++];
+      d.visible = true;
+      d.position.set(x, 1.3, z);
+      d.up.set(0, 1, 0);
+      d.lookAt(_camPos);
+      const s = 4.0 + u * 10;
+      d.scale.set(s, s * 0.62, 1);
+      d.material.opacity = 1;
+      d.material.color.setHex(0xffffff);
+    }
+    const scales = [1.05, 1.0, 0.94];
+    const offsets = [-0.7, 0.7, 0];
     this.rings.forEach((ring, i) => {
       ring.visible = true;
-      ring.position.set(x + (i - 1) * u * 0.4, 0.8, z);
-      ring.scale.setScalar(s * scaleK[i]);
-      ring.material.uniforms.uOp.value = fade * op[i];
+      ring.position.set(x + offsets[i], 0.35, z);
+      ring.scale.setScalar((7.2 + u * 4.2) * scales[i]);
+      ring.material.opacity = (i === 2 ? 0.22 : 0.32) * fade;
     });
   }
 
-  /** A low ground cloud. `s` is the width. */
-  frost(x, y, z, s, squash = 0.45) {
+  /** A camera-facing frost card. Counts toward the frost mask even over dark ground. */
+  bank(x, y, z, sx, sy) {
     if (this._nr >= this.frosts.length) return;
-    const [px, py, pz] = this._front(x, y, z, 1.6);
-    put(this.frosts, this._nr++, px, py, pz, s, Math.max(0.04, s * squash), 1);
+    const [px, py, pz] = this._front(x, y, z, 0.4);
+    putBillboard(this.frosts, this._nr++, px, py, pz, sx, sy);
   }
 
-  /** A star-cone at the rifle, pointing along +Y of the cone toward `dir`. */
+  /** A ground cloud. `sx`/`sz` are the ground extents. */
+  frost(x, y, z, sx, sz) {
+    if (this._nr >= this.frosts.length) return;
+    putFlat(this.frosts, this._nr++, x, y, z, sx, sz == null ? sx : sz, 0);
+  }
+
   muzzle(from, to, life) {
     if (life <= 0.05 || this._nm >= this.muzzles.length) return;
     const m = this.muzzles[this._nm++];
@@ -358,30 +448,52 @@ export class EffectField {
     m.visible = true;
     m.position.set(from[0], from[1], from[2]);
     m.quaternion.setFromUnitVectors(_up, _dir);
-    const reach = 0.7 + life * 0.9;
-    m.scale.set(life, reach, life);
-    m.material.opacity = Math.min(1, life * 1.4);
+    const reach = 2.2 + life * 1.8;
+    m.scale.set(0.7 + life * 0.55, reach, 0.7 + life * 0.55);
+    m.material.opacity = 1;
   }
 
-  /** Iron splinters flying off a smashed furnace. `u` is 0..1. */
+  /** A long ricochet streak. */
+  spark(a, b, color) {
+    if (this._np >= this.sparks.length) return;
+    const m = this.sparks[this._np++];
+    _dir.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const len = Math.max(0.4, _dir.length());
+    m.visible = true;
+    m.material.color.setHex(color);
+    m.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+    m.quaternion.setFromUnitVectors(_up, _dir.clone().multiplyScalar(1 / len));
+    m.scale.set(0.07, len, 1);
+    m.material.opacity = 1;
+  }
+
+  /** Large soft aura centred on the curled bear. `s` is the diameter. */
+  auraDisc(x, y, z, s) {
+    this.aura.visible = true;
+    this.aura.position.set(x, y, z);
+    this.aura.up.set(0, 1, 0);
+    this.aura.lookAt(_camPos);
+    this.aura.scale.set(s, s * 0.82, 1);
+  }
+
   smash(x, z, u) {
     if (u <= 0 || u > 1) {
       this.shards.count = 0;
       return;
     }
     let n = 0;
-    for (let i = 0; i < 28; i++) {
-      const delay = hash(i * 2.3) * 0.25;
+    for (let i = 0; i < 40; i++) {
+      const delay = hash(i * 2.3) * 0.2;
       const k = (u - delay) / (1 - delay);
       if (k <= 0) continue;
       const a = hash(i * 5.1) * Math.PI * 2;
-      const sp = 1.4 + hash(i * 8.3) * 2.2;
+      const sp = 1.6 + hash(i * 8.3) * 2.8;
       const px = x + Math.cos(a) * sp * k;
-      const pz = z + Math.sin(a) * sp * k * 0.7;
-      const py = 0.4 + Math.sin(k * Math.PI) * (1.2 + hash(i) * 1.4) * (1 - k * 0.3);
+      const pz = z + Math.sin(a) * sp * k * 0.75;
+      const py = 0.5 + Math.sin(k * Math.PI) * (1.4 + hash(i) * 1.6);
       _d.position.set(px, py, pz);
       _d.rotation.set(k * 4 + i, k * 3, i);
-      _d.scale.setScalar(0.6 + hash(i * 4) * 0.8);
+      _d.scale.setScalar((0.7 + hash(i * 4) * 0.9) * (1 - k * 0.4));
       _d.updateMatrix();
       this.shards.setMatrixAt(n++, _d.matrix);
     }
@@ -393,28 +505,29 @@ export class EffectField {
     hideRest(this.flames, this._nf);
     hideRest(this.smokes, this._ns);
     hideRest(this.frosts, this._nr);
+    hideRest(this.discs, this._nd);
     this.spikes.count = this._nk;
     this.spikes.instanceMatrix.needsUpdate = true;
-    if (this._nm === 0) this.muzzles.forEach((m) => { m.visible = false; });
+    this.spikes.visible = this._nk > 0;
   }
 }
 
-/** A green shell just outside a timber mesh, so the upgrade reads as an outline. */
+/** A thin green line just outside the timber, drawn in display space. */
 export function timberOutline(root) {
   const shells = [];
   const mat = new THREE.MeshBasicMaterial({
-    color: 0x1bff15, side: THREE.BackSide, transparent: true, opacity: 0.92, depthWrite: false,
+    color: 0x68e150, side: THREE.BackSide, transparent: true, opacity: 1, depthWrite: false, toneMapped: false, fog: false,
   });
   const meshes = [];
   root.traverse((o) => { if (o.isMesh) meshes.push(o); });
   meshes.forEach((o) => {
     const radius = o.geometry.parameters && o.geometry.parameters.radiusTop;
-    // Corner posts and the crib, not the thin cross-braces or the platform slabs.
     if (radius === undefined || radius < 0.11) return;
     const m = new THREE.Mesh(o.geometry, mat);
-    m.scale.setScalar(1.62);
+    m.scale.setScalar(1.42);
     m.renderOrder = 4;
     m.visible = false;
+    m.layers.set(FX_LAYER);
     o.add(m);
     shells.push(m);
   });
@@ -423,12 +536,15 @@ export function timberOutline(root) {
   };
 }
 
-/** Soft ice shell: a bright rim and a clear middle, so the bear stays visible. */
+/** Pale blue-white ice ball. Colours are sRGB, encoded the same way as MeshBasicMaterial. */
 export function iceShieldMaterial() {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
+    depthTest: true,
     side: THREE.DoubleSide,
+    toneMapped: false,
+    fog: false,
     uniforms: { uOp: { value: 1 } },
     vertexShader: `
       varying vec3 vN;
@@ -444,11 +560,56 @@ export function iceShieldMaterial() {
       varying vec3 vN;
       varying vec3 vW;
       uniform float uOp;
+      vec3 toLinear(vec3 c) {
+        return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
+      }
       void main() {
-        float f = pow(1.0 - abs(dot(normalize(vN), normalize(cameraPosition - vW))), 1.45);
-        vec3 col = mix(vec3(0.86, 0.92, 0.98), vec3(1.0), f);
-        gl_FragColor = vec4(col, (0.1 + 0.72 * f) * uOp);
+        float rim = pow(1.0 - abs(dot(normalize(vN), normalize(cameraPosition - vW))), 1.35);
+        vec3 col = mix(vec3(0.90, 0.93, 0.98), vec3(0.98, 0.98, 1.0), rim);
+        float a = (0.34 + 0.58 * rim) * uOp;
+        gl_FragColor = linearToOutputTexel(vec4(toLinear(col), a));
       }
     `,
   });
+}
+
+/**
+ * Composite layer-1 effects onto the tone-mapped frame.
+ * The depth prepass does not write colour, so pixels the effects do not cover stay as the beauty pass left them.
+ */
+export function presentEffects(renderer, scene, camera) {
+  const tone = renderer.toneMapping;
+  const mask = camera.layers.mask;
+  const auto = renderer.autoClear;
+  const background = scene.background;
+  // A scene background forces a colour clear even when autoClear is off, which would wipe the beauty pass.
+  scene.background = null;
+  renderer.setRenderTarget(null);
+  renderer.autoClear = false;
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.clearDepth();
+
+  const saved = [];
+  const seen = new Set();
+  scene.traverse((o) => {
+    if (!o.material) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of mats) {
+      if (seen.has(m)) continue;
+      seen.add(m);
+      saved.push(m, m.colorWrite);
+      m.colorWrite = false;
+    }
+  });
+  camera.layers.set(0);
+  renderer.render(scene, camera);
+  for (let i = 0; i < saved.length; i += 2) saved[i].colorWrite = saved[i + 1];
+
+  camera.layers.set(FX_LAYER);
+  renderer.render(scene, camera);
+
+  scene.background = background;
+  camera.layers.mask = mask;
+  renderer.toneMapping = tone;
+  renderer.autoClear = auto;
 }

@@ -34,6 +34,15 @@ EFFECTS = [
     {'id': 'meat_arc', 'f0': 864, 'f1': 914, 'kind': 'pink', 'thresh': 6000},
     {'id': 'town_frost', 'f0': 928, 'f1': 956, 'kind': 'frost', 'thresh': 8000},
     {'id': 'muzzle', 'f0': 70, 'f1': 110, 'kind': 'hot', 'thresh': 1500},
+    # Arrow alone: same camera as frame 116, so subtracting that hot mask drops the rifle flash, the campfire and the snow.
+    {'id': 'red_arrow_streak', 'f0': 120, 'f1': 126, 'kind': 'hot', 'thresh': 1100, 'base': 116},
+    # Ours is differenced against a no-shield render when that directory is passed, else against frame 760.
+    # The reference is always differenced against its own frame 760 (the camera is locked).
+    {'id': 'ice_shield', 'f0': 766, 'f1': 820, 'kind': 'aura', 'thresh': 2500, 'base': 760},
+    {'id': 'campfire', 'f0': 74, 'f1': 95, 'kind': 'fire', 'thresh': 4000},
+    {'id': 'furnace_flame', 'f0': 400, 'f1': 420, 'kind': 'fire', 'thresh': 4000},
+    {'id': 'snow', 'f0': 40, 'f1': 55, 'kind': 'speck', 'thresh': 25},
+    {'id': 'furnace_smash', 'f0': 695, 'f1': 708, 'kind': 'delta', 'thresh': 6000, 'base': 688},
 ]
 
 
@@ -50,7 +59,50 @@ def load(directory, gap):
     return np.asarray(Image.open(numbered).convert('RGB'))
 
 
-def mask_of(kind, a):
+def aura_mask(a, base):
+    """Pixels that got brighter and stayed pale versus a neighbour frame."""
+    if base is None or base.shape != a.shape:
+        return mask_of('frost', a)
+    d = a.astype(np.int16) - base.astype(np.int16)
+    bright = d.sum(axis=2) > 60
+    pale = (a[:, :, 2].astype(np.int16) + 8 >= a[:, :, 0]) & (a[:, :, 0] > 160)
+    m = bright & pale
+    m[:, 640:] = False
+    m[:80, :] = False
+    return m
+
+
+def speck_mask(a):
+    """Bright specks that stand above their neighbours. A stand-in for falling snow."""
+    r = a[:, :, 0].astype(np.int16)
+    g = a[:, :, 1].astype(np.int16)
+    b = a[:, :, 2].astype(np.int16)
+    lum = 0.3 * r + 0.5 * g + 0.2 * b
+    c = lum[1:-1, 1:-1]
+    m = np.zeros(lum.shape, dtype=bool)
+    m[1:-1, 1:-1] = (
+        (c > 188)
+        & (c > lum[:-2, 1:-1] + 12)
+        & (c > lum[2:, 1:-1] + 12)
+        & (c > lum[1:-1, :-2] + 12)
+        & (c > lum[1:-1, 2:] + 12)
+    )
+    m[:30, :] = False
+    m[:, 640:] = False
+    return m
+
+
+def delta_mask(a, base):
+    if base is None or base.shape != a.shape:
+        return np.zeros(a.shape[:2], dtype=bool)
+    d = np.abs(a.astype(np.int16) - base.astype(np.int16)).sum(axis=2)
+    m = d > 80
+    m[:80, :] = False
+    m[:, 640:] = False
+    return m
+
+
+def mask_of(kind, a, base=None):
     r = a[:, :, 0].astype(np.int16)
     g = a[:, :, 1].astype(np.int16)
     b = a[:, :, 2].astype(np.int16)
@@ -101,8 +153,25 @@ def first_last(counts, thresh):
     return on[0], on[-1]
 
 
-def score_effect(effect, ref_dir, ours_dir):
+def effect_mask(kind, img, base_img=None):
+    if kind == 'aura':
+        return aura_mask(img, base_img)
+    if kind == 'speck':
+        return speck_mask(img)
+    if kind == 'delta':
+        return delta_mask(img, base_img)
+    m = mask_of(kind, img)
+    # Drop hot pixels that were already there (muzzle, campfire, snow) so the arrow is the streak.
+    if base_img is not None and kind == 'hot':
+        m = m & ~mask_of(kind, base_img)
+    return m
+
+
+def score_effect(effect, ref_dir, ours_dir, noshield_dir=None):
     kind, thresh = effect['kind'], effect['thresh']
+    base_gap = effect.get('base')
+    ref_base = load(ref_dir, base_gap) if base_gap is not None else None
+    our_base = load(ours_dir, base_gap) if base_gap is not None else None
     frames = []
     # a few frames of shoulder so an early or late event is still seen
     for gap in range(effect['f0'] - 4, effect['f1'] + 5):
@@ -110,7 +179,13 @@ def score_effect(effect, ref_dir, ours_dir):
         our = load(ours_dir, gap)
         if ref is None or our is None:
             continue
-        mr, mo = mask_of(kind, ref), mask_of(kind, our)
+        our_b = our_base
+        # Ice aura: difference against a render of the same frame with the shield hidden.
+        if kind == 'aura' and noshield_dir:
+            bare = load(noshield_dir, gap)
+            if bare is not None:
+                our_b = bare
+        mr, mo = effect_mask(kind, ref, ref_base), effect_mask(kind, our, our_b)
         inter = np.logical_and(mr, mo).sum()
         union = np.logical_or(mr, mo).sum()
         frames.append({
@@ -169,9 +244,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--ref', default='/tmp/ref/frames')
     ap.add_argument('--ours', default='out/frames')
+    ap.add_argument('--noshield', default='')
     ap.add_argument('--out', default='')
     args = ap.parse_args()
-    report = [score_effect(e, args.ref, args.ours) for e in EFFECTS]
+    report = [score_effect(e, args.ref, args.ours, args.noshield or None) for e in EFFECTS]
     text = json.dumps({'effects': report}, indent=2)
     if args.out:
         out = Path(args.out)

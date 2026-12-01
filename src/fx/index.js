@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { glowTexture, radialTex } from '../assets/models.js';
 import { hash } from '../util.js';
 
-export { EffectField, timberOutline, iceShieldMaterial } from './field.js';
+export { EffectField, timberOutline, iceShieldMaterial, presentEffects, FX_LAYER } from './field.js';
 
 /** Fixed pool of camera-facing sprites that is refilled every frame. */
 export class SpritePool {
@@ -91,8 +91,8 @@ export class Snowfall {
       p[i * 3 + 1] = y;
       p[i * 3 + 2] = cz - span / 2 + z;
     }
-    this.points.material.size = span * 0.0035;
-    this.points.material.opacity = 0.75;
+    this.points.material.size = span * 0.0055;
+    this.points.material.opacity = 0.92;
     this.points.geometry.attributes.position.needsUpdate = true;
   }
 }

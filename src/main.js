@@ -24,6 +24,7 @@ const post = createPost(renderer, director.scene, director.camera);
 function draw(t) {
   director.update(t);
   post.render(t, director.camDist);
+  director.presentFx(renderer);
 }
 
 const ready = (async () => {
