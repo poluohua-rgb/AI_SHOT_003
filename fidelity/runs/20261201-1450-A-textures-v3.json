@@ -1,8 +1,8 @@
 {
  "workstream": "A",
- "commit_base": "e22863f",
+ "commit_base": "54d46f4",
  "render_baseline": "v3 (lighting 4f8bfc3, score 679bcbc)",
- "note": "Texture tune refit against render baseline v3 with the bounded pass-2 levers; DETAIL_MIN 0.6 for fur/scales/chief parka; roof_blue frozen at its v2 fit. Furnace: barrel fire chamber driven by melt.visible (43299e9), always-lit slot rings on the T2 dome and T3 town furnace (30cc627). Tree geometry A/B (slender spruces) scored lower and was not kept.",
+ "note": "Texture tune refit against render baseline v3 with the bounded pass-2 levers; DETAIL_MIN 0.6 for fur/scales/chief parka; roof_blue frozen at its v2 fit. Furnace: barrel fire chamber driven by melt.visible (5641c27), always-lit slot rings on the T2 dome and T3 town furnace (7d74d7e). Tree geometry A/B (slender spruces) scored lower and was not kept.",
  "mean": {
   "v3a": 0.557,
   "v3t5": 0.643,
@@ -480,6 +480,6 @@
    "rgb_distance_mean": 55.42,
    "mad_mean": 29.31
   },
-  "note": "npm run fidelity on e22863f (includes code a72e184 retiming after baseline v3). Per-60-frame SSIM deltas within -0.008..+0.017 except +0.042 (720-779) and +0.062 (900-959), which follow the a72e184 move windows."
+  "note": "npm run fidelity on 54d46f4 (includes code a72e184 retiming after baseline v3). Per-60-frame SSIM deltas within -0.008..+0.017 except +0.042 (720-779) and +0.062 (900-959), which follow the a72e184 move windows."
  }
 }
