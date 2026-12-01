@@ -788,8 +788,24 @@ export class Director {
       this.endGuy.position.set(gx, 0, gz);
       this.endGuy.rotation.y = Math.atan2(dir[0], dir[1]);
       this.endGuy.pose({ walk: walk * 3, amp: t < 34.1 ? 1 : 0, haul: 0.4 });
-      this.trench.position.set(gx - dir[0] * 20.4, 0, gz - dir[1] * 20.4);
+      this.trench.visible = t < 34.15;
+      this.trench.scale.set(1, 1, 0.08);
+      this.trench.position.set(gx - dir[0] * 1.1, 0, gz - dir[1] * 1.1);
       this.trench.rotation.y = Math.atan2(dir[0], dir[1]);
+      const rim = [];
+      const samples = [];
+      for (let i = 0; i < 72; i++) {
+        const a = (i / 72) * Math.PI * 2;
+        const x = E[0] + pc[0] + Math.cos(a) * 12.9 * Math.max(g, 0.01) * 0.8;
+        const z = E[1] + pc[1] + Math.sin(a) * 8.9 * Math.max(g, 0.01) * 0.8;
+        samples.push(this.project(x, 0.04, z));
+      }
+      const midY = samples.reduce((s, p) => s + p[1], 0) / samples.length;
+      const maxY = samples.reduce((s, p) => Math.max(s, p[1]), 0);
+      const cut = midY + (maxY - midY) * 0.55;
+      for (const p of samples) if (p[1] > cut) rim.push(p);
+      rim.sort((a, b) => a[0] - b[0]);
+      this.hud.setCliff(t > 33.9 ? rim : []);
       if (t < 34.1) {
         for (let i = 0; i < 8; i++) {
           const ph = (osc * 3 + i / 8) % 1;
@@ -900,14 +916,19 @@ export class Director {
     const hudAlpha = 1;
 
     hud.setStatic({
-      wood: t >= 7.8333 && !endCard ? kf(t, woodKeys, linear) : null,
+      wood: t >= 7.7667 && !endCard ? kf(t, woodKeys, linear) : null,
       meat: t >= 28.9667 && !endCard ? kf(t, meatKeys, linear) : null,
       temp: kf(t, tempKeys, linear),
       gaugeColor: t > 31.1 ? '#16a0ff' : '#0c25f7',
-      wm: { alpha: endCard ? 0 : 1, pos: t >= 16.6667 ? 1 : 0 },
+      wm: { alpha: endCard ? 0 : 1, pos: t >= 16.6333 ? 1 : 0 },
       hudAlpha: endCard ? 0 : hudAlpha,
     });
+    if (!endCard && t >= 7.7667 && t < 7.97) {
+      const u = clamp((t - 7.7667) / 0.18);
+      hud.wood.style.transform = `translateX(${(-46 * (1 - u)).toFixed(1)}px)`;
+    } else hud.wood.style.transform = '';
     hud.setEnd(this.time);
+    if (!endCard) hud.setCliff([]);
     if (endCard) return;
 
     const pop = (a, b) => {
@@ -920,20 +941,19 @@ export class Director {
     if (this.main.visible) {
       const [x, y] = head(ms, 2.3);
       const bob = Math.sin(osc * 6) * 2;
-      if (t > 1.25 && t < 1.82) {
-        const o = pop(1.25, 1.82);
-        hud.put(x, y - 46, spinner(osc), o);
-      }
-      if (t > 1.78 && t < 2.6) hud.put(x, y - 44 + bob, BULB, pop(1.78, 2.6));
-      if (t > 2.6 && t < 3.4) hud.emoji(x, y - 46 + bob, 'devil', 84, pop(2.6, 3.4));
-      if (t > 5.5 && t < 7.2667) hud.emoji(x, y - 46 + bob, 'starstruck', 84, pop(5.5, 7.2667));
-      if (t > 8.76 && t < 10.12) hud.emoji(x + 14, y - 30 + bob, 'persevere', 112, pop(8.76, 10.12));
+      if (t > 1.233 && t < 1.733) hud.put(x, y - 46, spinner(osc), pop(1.233, 1.733));
+      if (t > 1.8 && t < 2.4) hud.put(x, y - 44 + bob, BULB, pop(1.8, 2.4));
+      if (t > 2.6 && t < 3.4) hud.put(x, y - 46 + bob, DEVIL, pop(2.6, 3.4));
+      if (t > 5.5 && t < 6.667) hud.put(x, y - 46 + bob, STAR_O, pop(5.5, 6.667));
+      if (t >= 6.733 && t < 7.267) hud.put(x, y - 46 + bob, STAR_GRIN, pop(6.733, 7.267));
+      if (t > 8.8 && t < 10.033) hud.emoji(x + 14, y - 30 + bob, 'persevere', 94, pop(8.8, 10.033));
     }
     if (this.red.visible && t < 5.3) {
       const r = redPath.at(t);
       const [x, y] = head(r, 2.2);
       if (t < 0.4) hud.put(x + 6, y - 26, RAYS, { opacity: 1 - ramp(t, 0.3, 0.4) });
-      if (t > 1.18 && t < 1.88) hud.emoji(x, y - 40, 'persevere', 80, pop(1.18, 1.88));
+      if (t > 1.2 && t < 1.4) hud.emoji(x, y + 8, 'persevere', 74, pop(1.2, 1.4));
+      if (t >= 1.4 && t < 1.8) hud.put(x, y + 8, ANGRY, pop(1.4, 1.8));
       if (t > 4.4 && t < 5.1) hud.emoji(x, y - 40, 'scream', 80, pop(4.4, 5.1));
     }
 
@@ -943,7 +963,7 @@ export class Director {
       const [x, y] = P(b1.x, rearing ? 5.2 : 3.4, b1.z);
       if (t > 2.1 && t < 5.05) hud.hp(x, y, kf(t, [[2.1, 0.8], [2.9, 0.6], [3.7, 0.4], [5, 0.35]], linear), { opacity: pulse(t, 2.1, 5.05) });
       if (t > 12.88 && t < 14.22) hud.hp(x, y, kf(t, [[12.9, 0.62], [13.4, 0.4], [13.9, 0.12], [14.1, 0]], linear), { opacity: pulse(t, 12.88, 14.22) });
-      if (t > 7.96 && t < 8.52) hud.put(x + 6, y - 22, '<div class="qqq">???</div>', { opacity: pulse(t, 7.96, 8.52, 0.05, 0.3), scale: lerp(0.6, 1, backOut(ramp(t, 7.96, 8.1))) });
+      if (t >= 7.9 && t < 8.36) hud.put(x + 6, y - 22, '<div class="qqq">???</div>', { opacity: pulse(t, 7.9, 8.36, 0.03, 0.04), scale: lerp(0.85, 1, backOut(ramp(t, 7.9, 7.98))) });
     }
     if (t >= 16.5 && t < 29.05 && t < 31) {
       const up = balled ? 4.1 : 3.9;
@@ -994,7 +1014,8 @@ export class Director {
     if (t > 26.43 && t < 27.5) {
       const [x, y] = P(T[0], 6.0, T[1]);
       const fill = Math.round(ramp(t, 27.167, 27.433) * 100);
-      hud.put(x, y - 16, `<div class="upg" style="background:linear-gradient(to top,#46e85a ${fill}%,#fff ${fill}%)">${LOG_SMALL}<i></i></div>`, pop(26.43, 27.5));
+      const tail = fill > 85 ? '#4bff45' : '#fff';
+      hud.put(x, y - 28, `<div class="upg" style="background:linear-gradient(to top,#4bff45 ${fill}%,#fff ${fill}%)"><div class="logs">${LOG_SMALL}${LOG_SMALL}</div><i></i><s style="border-top-color:${tail}"></s></div>`, { ...pop(26.43, 27.5), z: 8 });
     }
     if (balled) {
       const [x, y] = P(B2[0], 1.7, B2[1]);
@@ -1003,32 +1024,33 @@ export class Director {
 
     /* comic text */
     if (t > 15.7667 && t < 16.5333) {
-      const k = backOut(ramp(t, 15.7667, 15.8667));
+      const inn = backOut(ramp(t, 15.7667, 15.8667));
       const out = 1 - ramp(t, 16.4667, 16.5333);
-      hud.put(500, 128 + Math.sin(osc * 40) * 2, AHHH, { opacity: out, scale: lerp(0.45, 0.93, k) * out, z: 5 });
+      hud.put(517, 178 + Math.sin(osc * 40) * 2, AHHH, { opacity: inn * out > 0.04 ? 1 : 0, scale: inn * out * 1.16, z: 5 });
     }
     if (t > 16.8 && t < 17.46) {
       const [x, y] = head(ms, 4.4);
       hud.put(x + 30, y - 20, '<div class="bang">!!</div>', { ...pop(16.8, 17.46), rot: 12 });
     }
-    if (t > 17.4667 && t < 18.1 && hs.length) {
-      const [x, y] = head(ms, 4.4);
-      hud.put(x + 40, y - 80, '<div class="say" style="font-size:48px;padding:18px 28px">@#¥#</div>', pop(17.4667, 18.1));
+    if (t >= 17.5 && t < 18.0 && hs.length) {
+      const u = clamp((t - 17.4667) / 0.533);
+      const gtext = u < 0.34 ? '@#¥#·' : u < 0.67 ? '@#¥#——' : '@#¥#——&@#';
+      hud.put(248, 492, `<div class="say grawlix">${gtext}</div>`, { opacity: 1, scale: lerp(0.72, 1, backOut(ramp(t, 17.4667, 17.55))), z: 6 });
       const [x2, y2] = head(hs[0], 2.0);
-      hud.put(x2 - 30, y2 + 4, '<div class="say sm">~~</div>', pop(17.6, 18.1));
+      hud.put(x2 - 30, y2 + 4, '<div class="say sm">~~</div>', pop(17.6, 18.0));
       const [x3, y3] = head(hs[1], 2.0);
-      hud.put(x3 + 10, y3 + 62, '<div class="say sm">·~·</div>', pop(17.7, 18.1));
+      hud.put(x3 + 10, y3 + 62, '<div class="say sm">·~·</div>', pop(17.7, 18.0));
     }
   }
 }
 
 function spinner(t) {
-  const k = Math.floor(t * 12) % 8;
-  let s = '<svg viewBox="-30 -30 60 60" width="92" height="92">';
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * 360;
-    const o = 0.15 + 0.85 * (((i - k + 8) % 8) / 7);
-    s += `<rect x="-3.2" y="-26" width="6.4" height="15" rx="3" fill="#fff" stroke="#3a3a46" stroke-width="1.4" opacity="${o.toFixed(2)}" transform="rotate(${a})"/>`;
+  const k = Math.floor(t * 14) % 10;
+  let s = '<svg viewBox="-32 -32 64 64" width="86" height="86">';
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * 360;
+    const o = 0.12 + 0.88 * (((i - k + 10) % 10) / 9);
+    s += `<rect x="-3" y="-28" width="6" height="13" rx="3" fill="#fff" stroke="#2c2c34" stroke-width="1.5" opacity="${o.toFixed(2)}" transform="rotate(${a})"/>`;
   }
   return s + '</svg>';
 }
@@ -1054,9 +1076,41 @@ const RAYS = `
 const LOG_SMALL = `<svg viewBox="0 0 64 64" width="30" height="30"><g transform="rotate(-24 32 32)"><rect x="9" y="18" width="40" height="28" rx="11" fill="#9a5426"/><ellipse cx="47.5" cy="32" rx="8.5" ry="13" fill="#f0cf6e"/></g></svg>`;
 const SHIELD = `<svg viewBox="0 0 80 92" width="78" height="90"><path d="M40 4L72 16V42C72 64 58 80 40 88C22 80 8 64 8 42V16Z" fill="#f4e2a8" stroke="#fff" stroke-width="4"/><path d="M40 14L64 23V42C64 59 53 72 40 79C27 72 16 59 16 42V23Z" fill="#e8b84a" stroke="#fff6d8" stroke-width="2"/></svg>`;
 
+const STAR = 'M0-11.5L2.6-3.6H11L4.2 1.2L6.8 9L0 4.6L-6.8 9L-4.2 1.2L-11-3.6H-2.6Z';
+const FACE = (mouth) => `
+<svg viewBox="-40 -40 80 80" width="86" height="86">
+  <defs><radialGradient id="gst" cx="0.34" cy="0.3" r="0.72"><stop offset="0" stop-color="#ffe98a"/><stop offset="0.7" stop-color="#f5c518"/><stop offset="1" stop-color="#e09a10"/></radialGradient></defs>
+  <circle r="34" fill="url(#gst)"/>
+  <path d="${STAR}" fill="#f8e783" stroke="#daa528" stroke-width="1" transform="translate(-13 -4)"/>
+  <path d="${STAR}" fill="#f8e783" stroke="#daa528" stroke-width="1" transform="translate(13 -4)"/>
+  ${mouth}
+</svg>`;
+const STAR_O = FACE('<ellipse cx="0" cy="14" rx="7" ry="8" fill="#5a3a12"/>');
+const STAR_GRIN = FACE('<path d="M-16 10 Q0 28 16 10 Q0 18 -16 10Z" fill="#5a3a12"/><path d="M-12 12 Q0 20 12 12" fill="#fff"/>');
+const ANGRY = `
+<svg viewBox="-36 -36 72 72" width="74" height="74">
+  <defs><radialGradient id="gag" cx="0.35" cy="0.3" r="0.72"><stop offset="0" stop-color="#ffe56a"/><stop offset="1" stop-color="#e39b18"/></radialGradient></defs>
+  <circle r="32" fill="url(#gag)"/>
+  <path d="M-22 -12 L-14 -3 L-6 -11" fill="none" stroke="#5a3a12" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M22 -12 L14 -3 L6 -11" fill="none" stroke="#5a3a12" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M-12 8 Q-8 14 -4 9 T4 14 T12 8" fill="none" stroke="#5a3a12" stroke-width="3.2" stroke-linecap="round"/>
+</svg>`;
+const DEVIL = `
+<svg viewBox="-40 -48 80 90" width="88" height="98">
+  <defs><radialGradient id="gdv" cx="0.35" cy="0.32" r="0.75"><stop offset="0" stop-color="#c83bff"/><stop offset="1" stop-color="#7a08c0"/></radialGradient></defs>
+  <path d="M-18 -10 L-32 -42 L-8 -16 Z" fill="#5c0496"/>
+  <path d="M18 -10 L32 -42 L8 -16 Z" fill="#5c0496"/>
+  <circle r="28" fill="url(#gdv)"/>
+  <ellipse cx="-11" cy="-2" rx="9" ry="6.5" fill="#c4ff20" transform="rotate(-18 -11 -2)"/>
+  <ellipse cx="11" cy="-2" rx="9" ry="6.5" fill="#c4ff20" transform="rotate(18 11 -2)"/>
+  <circle cx="-10" cy="-1" r="2.4" fill="#1a1020"/>
+  <circle cx="12" cy="-1" r="2.4" fill="#1a1020"/>
+  <path d="M-11 12 Q0 20 11 12" fill="none" stroke="#2a1030" stroke-width="3" stroke-linecap="round"/>
+</svg>`;
+
 const AHHH = `
-<svg viewBox="0 0 320 150" width="330" height="155">
-  <path d="M6 44L250 8L204 44L312 34L160 108L186 74L30 88L78 60Z" fill="#f21d1d" stroke="#000" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M168 98L306 52L270 86L318 82L216 142L236 114L190 122Z" fill="#f21d1d" stroke="#000" stroke-width="3" stroke-linejoin="round"/>
-  <text x="62" y="118" transform="rotate(-21 62 118)" font-family="Lilita One, Fredoka, sans-serif" font-size="50" font-style="italic" fill="#f21d1d" stroke="#000" stroke-width="2.5" letter-spacing="2">AHHH!!</text>
+<svg viewBox="0 0 300 200" width="295" height="198">
+  <path d="M4 52 L188 8 L158 46 L292 22 L214 70 L248 50 L120 92 L156 66 L28 104 L62 70 Z" fill="#dc0006" stroke="#141414" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M132 108 L250 62 L214 102 L296 96 L176 192 L206 148 L150 158 Z" fill="#dc0006" stroke="#141414" stroke-width="4" stroke-linejoin="round"/>
+  <text x="8" y="158" transform="rotate(-16 90 140)" font-family="Lilita One, Impact, sans-serif" font-size="62" font-style="italic" font-weight="700" fill="#dc0006" stroke="#141414" stroke-width="6" paint-order="stroke fill" letter-spacing="1">AHHH!!</text>
 </svg>`;

@@ -4,26 +4,25 @@ const A = `${import.meta.env.BASE_URL}assets/`;
 
 export const WOOD_ICON = `
 <svg viewBox="5 8 54 48" class="ic">
-  <g transform="rotate(-24 32 32)">
+  <g transform="rotate(22 32 32)">
     <rect x="6" y="15" width="46" height="34" rx="14" fill="#fff"/>
     <ellipse cx="47" cy="32" rx="14" ry="19" fill="#fff"/>
-    <rect x="9" y="18" width="40" height="28" rx="11" fill="#b06a30"/>
-    <path d="M12 26h30M12 38h30" stroke="#7d4520" stroke-width="3" stroke-linecap="round"/>
-    <path d="M14 21h24" stroke="#d79452" stroke-width="3" stroke-linecap="round"/>
-    <ellipse cx="47" cy="32" rx="11" ry="16" fill="#7a4420"/>
-    <ellipse cx="47.5" cy="32" rx="8.5" ry="13" fill="#f0cf6e"/>
-    <ellipse cx="47.5" cy="32" rx="4.5" ry="7.5" fill="none" stroke="#d3a441" stroke-width="2"/>
+    <rect x="9" y="18" width="40" height="28" rx="11" fill="#88594c"/>
+    <path d="M12 26h30M12 38h30" stroke="#6a4030" stroke-width="3" stroke-linecap="round"/>
+    <path d="M14 21h24" stroke="#c48458" stroke-width="3" stroke-linecap="round"/>
+    <ellipse cx="47" cy="32" rx="11" ry="16" fill="#6d4128"/>
+    <ellipse cx="47.5" cy="32" rx="8.5" ry="13" fill="#e6db7a"/>
+    <ellipse cx="47.5" cy="32" rx="4.5" ry="7.5" fill="none" stroke="#c9a44a" stroke-width="2"/>
   </g>
 </svg>`;
 
 export const MEAT_ICON = `
-<svg viewBox="4 6 58 52" class="ic">
-  <path d="M8 26c0-11 12-17 26-17s24 6 24 19c0 14-10 27-27 27C16 55 8 40 8 26z" fill="#fff"/>
-  <path d="M12 27c0-9 10-14 22-14s20 5 20 15c0 12-8 23-23 23C19 51 12 38 12 27z" fill="#f6e7df"/>
-  <path d="M16 28c0-7 8-11 18-11s16 4 16 11c0 10-7 19-19 19-9 0-15-10-15-19z" fill="#d9504e"/>
-  <path d="M21 30c2-5 8-8 14-8M24 39c5 3 12 2 16-3" stroke="#ef8a84" stroke-width="3" fill="none" stroke-linecap="round"/>
-  <circle cx="36" cy="30" r="5" fill="#f6e7df"/>
-  <circle cx="36" cy="30" r="2.2" fill="#c98f86"/>
+<svg viewBox="0 0 78 64" class="ic">
+  <circle cx="16" cy="14" r="9" fill="#f4ece4"/>
+  <circle cx="16" cy="50" r="8" fill="#f4ece4"/>
+  <rect x="12" y="14" width="8" height="36" rx="4" fill="#f4ece4"/>
+  <ellipse cx="48" cy="32" rx="22" ry="18" fill="#fff"/>
+  <ellipse cx="48" cy="32" rx="17" ry="13" fill="#c94a44"/>
 </svg>`;
 
 const LETTERS_TOP = [[0, 118], [118, 171], [171, 195], [195, 244], [244, 294], [294, 346], [346, 410], [410, 483]];
@@ -45,34 +44,35 @@ export class Hud {
       <div id="meat" class="counter"><div class="pill"><span class="num">0</span></div>${MEAT_ICON}</div>
       <svg id="gauge" viewBox="0 0 720 900">
         <defs>
-          <radialGradient id="bulb" cx="0.4" cy="0.35" r="0.75">
-            <stop offset="0" stop-color="#4f8dff"/><stop offset="1" stop-color="#0d3be6"/>
+          <radialGradient id="bulb" cx="0.36" cy="0.32" r="0.75">
+            <stop offset="0" stop-color="#6aabff"/><stop offset="0.45" stop-color="#1d4ff0"/><stop offset="1" stop-color="#0a28c4"/>
           </radialGradient>
-          <filter id="gl" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="2.2"/></filter>
+          <filter id="flake" x="-120%" y="-120%" width="340%" height="340%">
+            <feGaussianBlur stdDeviation="1.8" result="b"/>
+            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
         </defs>
-        <rect x="657" y="238" width="14" height="370" rx="7" fill="#8f98a3"/>
-        <rect x="658.5" y="240" width="4" height="364" rx="2" fill="#a3abb5" opacity="0.7"/>
-        <rect id="gfill" x="658.5" y="490" width="11" height="120" fill="#0c25f7"/>
+        <rect x="650" y="230" width="20" height="372" rx="10" fill="#f7fafc"/>
+        <rect x="653" y="234" width="14" height="364" rx="7" fill="#9499a1"/>
+        <rect x="654.5" y="236" width="3.5" height="358" rx="1.6" fill="#d5dde4" opacity="0.9"/>
+        <rect id="gfill" x="654.5" y="540" width="11" height="80" fill="#0c25f7"/>
         <g id="gticks"></g>
-        <g id="gsnow">
-          <ellipse cx="642" cy="644" rx="15" ry="11" fill="#fff"/><ellipse cx="684" cy="645" rx="15" ry="10" fill="#fff"/>
-          <ellipse cx="663" cy="652" rx="22" ry="9" fill="#fff"/><ellipse cx="633" cy="632" rx="8" ry="7" fill="#fff"/>
-          <ellipse cx="693" cy="634" rx="7" ry="6" fill="#fff"/>
-        </g>
-        <circle cx="663" cy="622" r="33" fill="#d9ecff"/>
-        <circle id="gbulb" cx="663" cy="622" r="29.5" fill="url(#bulb)"/>
-        <text id="gtext" x="663" y="628" text-anchor="middle">-94<tspan font-size="13" dx="1">°F</tspan></text>
-        <g id="gmark">
-          <circle r="9" fill="#7fe9ff" filter="url(#gl)" opacity="0.9"/>
-          <g stroke="#e9fbff" stroke-width="2" stroke-linecap="round">
-            <path d="M0-8V8M-7-4L7 4M-7 4L7-4"/>
-            <path d="M-2.5-6L0-4L2.5-6M-2.5 6L0 4L2.5 6" fill="none" stroke-width="1.2"/>
+        <g id="gicicles"></g>
+        <circle cx="660" cy="608" r="42" fill="#e7f4ff"/>
+        <circle id="gbulb" cx="660" cy="608" r="37" fill="url(#bulb)"/>
+        <text id="gtext" x="656" y="616" text-anchor="middle">-94</text>
+        <g id="gmark" filter="url(#flake)">
+          <circle r="16" fill="#8ef6ff" opacity="0.7"/>
+          <g stroke="#f4fdff" stroke-width="2.4" stroke-linecap="round">
+            <path d="M0-12V12M-10.4-6L10.4 6M-10.4 6L10.4-6"/>
+            <path d="M0-12l-2.6 3.2M0-12l2.6 3.2M0 12l-2.6-3.2M0 12l2.6-3.2M-10.4-6l3.4.2M-10.4-6l1.2 3.2M10.4 6l-3.4-.2M10.4 6l-1.2-3.2M-10.4 6l3.4-.2M-10.4 6l1.2-3.2M10.4-6l-3.4.2M10.4-6l-1.2 3.2" fill="none" stroke-width="1.6"/>
           </g>
         </g>
       </svg>
-      <div id="white"></div>
+      <canvas id="white" width="720" height="900"></canvas>
       <canvas id="frost" width="720" height="900"></canvas>
       <div id="end">
+        <svg id="lip" viewBox="0 0 720 900"><path id="snowrim" fill="none" stroke="#f7fbff" stroke-width="5" stroke-linecap="round"/><path id="cliff" fill="none" stroke="#70565b" stroke-width="4" stroke-linecap="round"/><g id="specks" fill="#f7fbff"></g></svg>
         <div id="logo"></div>
         <img id="playfree" src="${A}playfree.png" draggable="false">
         <div id="search"><img src="${A}search-blank.png" draggable="false"><div id="typed"><img src="${A}search-full.png" draggable="false"></div></div>
@@ -103,11 +103,16 @@ export class Hud {
 
     let ticks = '';
     for (let i = 0; i < 24; i++) {
-      const y = 252 + i * 14.2;
-      const w = i % 5 === 0 ? 13 : 9;
-      ticks += `<rect x="681" y="${y.toFixed(1)}" width="${w}" height="2.6" rx="1.3" fill="#fff" opacity="0.85"/>`;
+      const y = 263 + i * 13.4;
+      const w = i % 5 === 0 ? 16 : 10;
+      ticks += `<rect x="680" y="${y.toFixed(1)}" width="${w}" height="2.4" rx="1.2" fill="#fff"/>`;
     }
     $('#gticks').innerHTML = ticks;
+    const spikes = [[626, 14], [634, 26], [642, 16], [649, 34], [656, 20], [663, 42], [670, 24], [677, 36], [684, 15], [692, 28]];
+    $('#gicicles').innerHTML = spikes.map(([x, len]) => {
+      const base = 638 + Math.abs(x - 660) * 0.15;
+      return `<path d="M${x - 4.5} ${base.toFixed(1)} L${x} ${(base + len).toFixed(1)} L${x + 4.5} ${base.toFixed(1)} Z" fill="#f7fbff" stroke="#d7eef8" stroke-width="0.6"/>`;
+    }).join('');
 
     const logo = $('#logo');
     this.letters = [];
@@ -126,40 +131,71 @@ export class Hud {
 
   drawFrost() {
     const g = this.frost.getContext('2d');
+    g.clearRect(0, 0, 720, 900);
+    for (let i = 0; i < 90; i++) {
+      const edge = i % 4;
+      const u = hash(i * 3.7);
+      let x;
+      let y;
+      if (edge === 0) { x = u * 720; y = hash(i * 9.1) * 70; }
+      else if (edge === 1) { x = u * 720; y = 830 + hash(i * 9.1) * 70; }
+      else if (edge === 2) { x = hash(i * 9.1) * 60; y = u * 900; }
+      else { x = 660 + hash(i * 9.1) * 60; y = u * 900; }
+      g.fillStyle = `rgba(255,255,255,${0.4 + hash(i * 4.4) * 0.55})`;
+      g.beginPath();
+      g.arc(x, y, 0.7 + hash(i * 2.2) * 1.5, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+
+  /** Soft blizzard veil. Clears from the lower left instead of a flat fade. */
+  drawWipe(t) {
+    const c = this.white;
+    if (t < 33 || t > 33.56) {
+      c.style.opacity = 0;
+      return;
+    }
+    c.style.opacity = 1;
+    const g = c.getContext('2d');
     const W = 720;
     const H = 900;
-    const grd = g.createRadialGradient(W / 2, H / 2, 200, W / 2, H / 2, 620);
-    grd.addColorStop(0, 'rgba(235,244,255,0)');
-    grd.addColorStop(0.55, 'rgba(235,244,255,0.35)');
-    grd.addColorStop(1, 'rgba(240,248,255,0.95)');
+    g.clearRect(0, 0, W, H);
+    if (t < 33.033) {
+      g.fillStyle = '#dce5ef';
+      g.fillRect(0, 0, W, H);
+      return;
+    }
+    if (t < 33.067) {
+      const u = (t - 33.033) / 0.034;
+      const v = Math.round(lerp(220, 255, u));
+      g.fillStyle = `rgb(${v},${Math.round(lerp(229, 255, u))},${Math.round(lerp(239, 255, u))})`;
+      g.fillRect(0, 0, W, H);
+      return;
+    }
+    const u = clamp((t - 33.133) / 0.4);
+    const reveal = clamp((u - 0.5) / 0.5);
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, W, H);
+    if (reveal <= 0) return;
+    g.clearRect(0, 0, W, H);
+    const x0 = -480 + reveal * (W + 900);
+    const y0 = H + 480 - reveal * (H + 900);
+    const grd = g.createLinearGradient(x0, y0, x0 + 560, y0 - 700);
+    grd.addColorStop(0, 'rgba(255,255,255,0)');
+    grd.addColorStop(0.42, 'rgba(255,255,255,0.12)');
+    grd.addColorStop(0.68, 'rgba(255,255,255,0.78)');
+    grd.addColorStop(1, '#ffffff');
     g.fillStyle = grd;
     g.fillRect(0, 0, W, H);
-    g.lineCap = 'round';
-    for (let i = 0; i < 260; i++) {
-      const edge = Math.floor(hash(i * 1.7) * 4);
-      const u = hash(i * 3.1);
-      const depth = 30 + hash(i * 5.3) * 210;
-      let x = u * W;
-      let y = u * H;
-      if (edge === 0) y = hash(i * 9.9) * depth;
-      else if (edge === 1) y = H - hash(i * 9.9) * depth;
-      else if (edge === 2) x = hash(i * 9.9) * depth;
-      else x = W - hash(i * 9.9) * depth;
-      const a = hash(i * 7.7) * Math.PI;
-      const len = 20 + hash(i * 2.3) * 90;
-      g.strokeStyle = `rgba(255,255,255,${0.25 + hash(i * 4.1) * 0.5})`;
-      g.lineWidth = 0.8 + hash(i * 6.1) * 1.6;
-      g.beginPath();
-      g.moveTo(x, y);
-      g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
-      g.stroke();
-      if (i % 3 === 0) {
-        g.beginPath();
-        g.moveTo(x + Math.cos(a) * len * 0.5, y + Math.sin(a) * len * 0.5);
-        g.lineTo(x + Math.cos(a) * len * 0.5 + Math.cos(a + 1) * len * 0.35, y + Math.sin(a) * len * 0.5 + Math.sin(a + 1) * len * 0.35);
-        g.stroke();
-      }
-    }
+  }
+
+  /** Snow-cliff rim of the end-card mud, in stage pixels. */
+  setCliff(points) {
+    const line = (pts, dy) => pts.map((p, i) => `${i ? 'L' : 'M'}${(p[0]).toFixed(1)} ${(p[1] + dy).toFixed(1)}`).join('');
+    this.root.querySelector('#cliff').setAttribute('d', points.length ? line(points, 0) : '');
+    this.root.querySelector('#snowrim').setAttribute('d', points.length ? line(points, 7) : '');
+    const specks = points.filter((_, i) => i % 4 === 0).map((p) => `<circle cx="${p[0].toFixed(1)}" cy="${(p[1] - 8).toFixed(1)}" r="1.3"/>`).join('');
+    this.root.querySelector('#specks').innerHTML = specks;
   }
 
   begin() {
@@ -206,13 +242,13 @@ export class Hud {
     if (meat !== null) this.meatNum.textContent = fmt(meat);
     this.wood.style.opacity = this.meat.style.opacity = hudAlpha;
     this.gauge.style.opacity = hudAlpha;
-    const y = 348 - (temp + 0) * 1.53;
+    const y = 356 - temp * 1.53;
     this.gfill.setAttribute('y', y.toFixed(1));
-    this.gfill.setAttribute('height', (606 - y).toFixed(1));
+    this.gfill.setAttribute('height', Math.max(0, 596 - y).toFixed(1));
     this.gfill.setAttribute('fill', gaugeColor);
-    this.gauge.querySelector('#gbulb').setAttribute('fill', temp > -40 ? '#1c9cf5' : 'url(#bulb)');
-    this.gtext.innerHTML = `${fmt(temp)}<tspan font-size="13" dx="1">°F</tspan>`;
-    this.gmark.setAttribute('transform', `translate(664 ${y.toFixed(1)})`);
+    this.gauge.querySelector('#gbulb').setAttribute('fill', temp > -20 ? '#1c9cf5' : 'url(#bulb)');
+    this.gtext.innerHTML = `${fmt(temp)}<tspan font-size="12" dy="-9" dx="2">°F</tspan>`;
+    this.gmark.setAttribute('transform', `translate(660 ${y.toFixed(1)})`);
     // watermark: 0 = bottom-left, 1 = top-right
     this.wm.style.opacity = wm.alpha * hudAlpha;
     this.wm.style.left = `${wm.pos ? 566 : 42}px`;
@@ -222,10 +258,9 @@ export class Hud {
   /** End card + transitions. t is absolute time. */
   setEnd(t) {
     // whiteout flash between the town and the end card
-    const w = t < 33 ? 0 : t < 33.133 ? 1 : 1 - ramp(t, 33.133, 33.533);
-    this.white.style.opacity = clamp(w);
-    const frost = Math.min(ramp(t, 33.0, 33.1), 1 - ramp(t, 34.3, 35.2));
-    this.frost.style.opacity = t < 33.0 ? 0 : clamp(frost);
+    this.drawWipe(t);
+    const frost = t < 33.7 ? 0 : Math.min(ramp(t, 33.7, 34.15), 1 - ramp(t, 34.6, 35.3));
+    this.frost.style.opacity = clamp(frost) * 0.55;
     this.end.style.display = t > 33.6 ? '' : 'none';
     if (t <= 33.6) return;
 
@@ -256,10 +291,11 @@ export class Hud {
     const typed = kf(t, [[34.62, 0], [34.7, 2 / 17], [34.9, 8 / 17], [35.25, 1]], linear);
     this.typed.style.width = `${Math.round(22 + Math.ceil(typed * 17) * (190 / 17))}px`;
     this.typed.style.opacity = typed > 0 ? 1 : 0;
-    [[this.b1, 34.69], [this.b2, 34.77]].forEach(([el, t0]) => {
-      const y = kf(t, [[t0, -28], [t0 + 0.08, 1], [t0 + 0.14, 0]], linear);
-      el.style.transform = `translateY(${y.toFixed(1)}px)`;
-      el.style.opacity = ramp(t, t0, t0 + 0.04);
-    });
+    const b1y = kf(t, [[34.733, -9], [34.78, -9], [34.82, 0]], linear);
+    const b2y = kf(t, [[34.767, -9], [34.87, -9], [34.94, 0]], linear);
+    this.b1.style.transform = `translateY(${b1y.toFixed(1)}px)`;
+    this.b2.style.transform = `translateY(${b2y.toFixed(1)}px)`;
+    this.b1.style.opacity = t >= 34.733 ? 1 : 0;
+    this.b2.style.opacity = t >= 34.767 ? 1 : 0;
   }
 }

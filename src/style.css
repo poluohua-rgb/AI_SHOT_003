@@ -23,18 +23,22 @@ body.capture #stage { transform: none !important; }
 .bang { font: 400 76px 'Lilita One', 'Fredoka', sans-serif; color: #f01818; -webkit-text-stroke: 4px #fff; paint-order: stroke fill; letter-spacing: 3px; font-style: italic; }
 .say { background: #fff; border: 1.5px solid #4a4a55; border-radius: 12px; padding: 5px 12px 7px; font: 700 14px 'Fredoka', sans-serif; color: #33333c; letter-spacing: 1px; box-shadow: 0 2px 3px rgba(40, 50, 90, 0.25); }
 .say.sm { padding: 3px 8px 5px; font-size: 11px; }
-.upg { position: relative; width: 44px; height: 44px; border-radius: 9px; background: #fff; box-shadow: 0 0 0 2px #cfd6e2, 0 3px 4px rgba(40, 50, 90, 0.3); display: flex; align-items: center; justify-content: center; }
-.upg::after { content: ''; position: absolute; left: 50%; bottom: -8px; margin-left: -7px; border: 7px solid transparent; border-top-color: #fff; border-bottom: 0; }
-.upg i { position: absolute; right: -5px; top: -9px; width: 7px; height: 20px; background: #e02020; border-radius: 3px; transform: rotate(28deg); }
+.say.grawlix { position: relative; background: #f6f7f3; border: 2px solid #555a60; border-radius: 20px; padding: 12px 22px 14px; font: 700 30px/1 'Fredoka', sans-serif; color: #2c3138; letter-spacing: 1px; }
+.say.grawlix::after { content: ''; position: absolute; left: 36px; bottom: -13px; border: 8px solid transparent; border-top-color: #f6f7f3; }
+.upg { position: relative; width: 108px; height: 98px; border-radius: 18px; background: #fff; box-shadow: 0 0 0 3px #1c1c1c; display: flex; align-items: center; justify-content: center; }
+.upg .logs { display: flex; flex-direction: column; align-items: center; gap: 0; }
+.upg .logs svg { width: 46px; height: 40px; margin: -6px 0; }
+.upg s { position: absolute; left: 50%; bottom: -16px; margin-left: -11px; border: 12px solid transparent; border-bottom: 0; }
+.upg i { position: absolute; right: -2px; top: -16px; width: 8px; height: 26px; background: #e02020; border-radius: 3px; transform: rotate(24deg); box-shadow: 0 0 0 2px #fff; }
 .upg.ok { background: #46e85a; }
 .upg.ok::after { border-top-color: #46e85a; }
 .upg.ok i { background: #fff; }
 
 .counter { position: absolute; left: 22px; width: 160px; height: 58px; }
 #wood { top: 57px; }
-#meat { top: 112px; }
+#meat { top: 134px; }
 .counter .ic { position: absolute; left: -4px; top: 3px; width: 62px; height: 55px; filter: drop-shadow(0 1px 1px rgba(40, 50, 90, 0.3)); }
-.counter .pill { position: absolute; left: 36px; top: 11px; width: 117px; height: 41px; border-radius: 9px; background: rgba(124, 132, 146, 0.8); }
+.counter .pill { position: absolute; left: 36px; top: 11px; width: 117px; height: 41px; border-radius: 10px; background: rgba(154, 163, 174, 0.92); box-shadow: 0 0 0 2px #fafcfe, 0 3px 0 rgba(70, 80, 100, 0.18); }
 .counter .num { position: absolute; right: 9px; top: 0; line-height: 41px; font: 400 25px/41px 'Lilita One', 'Fredoka', sans-serif; color: #fff; letter-spacing: 0.5px; text-shadow: 0 2px 0 rgba(60, 66, 80, 0.75); }
 
 #gauge { position: absolute; left: 0; top: 0; width: 720px; height: 900px; }
@@ -44,9 +48,10 @@ body.capture #stage { transform: none !important; }
 #wm { position: absolute; width: 110px; }
 #wm img { width: 110px; display: block; filter: drop-shadow(0 1px 1px rgba(60, 60, 90, 0.35)); }
 
-#white { position: absolute; inset: 0; opacity: 0; background: radial-gradient(120% 80% at 30% 70%, #ffffff 0%, #e7eef6 55%, #d5e0ee 100%); }
+#white { position: absolute; inset: 0; opacity: 0; }
 #frost { position: absolute; left: 0; top: 0; opacity: 0; }
 #end { position: absolute; inset: 0; }
+#lip { position: absolute; inset: 0; }
 #logo { position: absolute; left: 122px; top: 312px; width: 483px; height: 147px; }
 .ltr { position: absolute; opacity: 0; transform-origin: 50% 50%; will-change: transform; }
 #playfree { position: absolute; left: 140px; top: 483px; opacity: 0; }
