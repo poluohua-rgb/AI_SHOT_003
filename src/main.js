@@ -4,7 +4,7 @@ import '@fontsource/fredoka/700.css';
 import '@fontsource/lilita-one/400.css';
 import './style.css';
 import { Hud } from './hud.js';
-import { createRenderer } from './render/pipeline.js';
+import { createRenderer, createPost } from './render/pipeline.js';
 import { loadAssets } from './assets/index.js';
 import { Director, DURATION } from './director.js';
 
@@ -19,10 +19,11 @@ const renderer = createRenderer(canvas, { capture });
 const hud = new Hud(document.getElementById('hud'));
 const assetsReady = loadAssets(renderer);
 const director = new Director(renderer, hud);
+const post = createPost(renderer, director.scene, director.camera);
 
 function draw(t) {
   director.update(t);
-  renderer.render(director.scene, director.camera);
+  post.render(t, director.camDist);
 }
 
 const ready = (async () => {

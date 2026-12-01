@@ -7,6 +7,7 @@ import {
 import { SpritePool, Snowfall, puffTexture } from './fx/index.js';
 import { clamp, lerp, ramp, pulse, kf, hash, smooth, linear, easeOut, easeIn, backOut, Path } from './util.js';
 import { CAMERA_KEYS, FOV } from './camera-keys.js';
+import { attachSky } from './render/pipeline.js';
 
 export const DURATION = 37.12;
 const D2R = Math.PI / 180;
@@ -80,17 +81,31 @@ export class Director {
     this.renderer = renderer;
     this.hud = hud;
     const scene = (this.scene = new THREE.Scene());
-    scene.background = new THREE.Color(0xd4dfed);
-    scene.fog = new THREE.Fog(0xd4dfed, 120, 420);
+    scene.background = new THREE.Color(0xdee6f1);
+    scene.fog = new THREE.Fog(0xdee6f1, 80, 320);
     this.camera = new THREE.PerspectiveCamera(FOV, 720 / 900, 1, 800);
+    attachSky(renderer, scene);
 
-    scene.add(new THREE.HemisphereLight(0xbddaff, 0x9fb4dc, 2.39));
-    const sun = (this.sun = new THREE.DirectionalLight(0xffe5a1, 1.57));
+    scene.add(new THREE.HemisphereLight(0xe7f1fb, 0x9eb4d6, 0.7));
+    const sun = (this.sun = new THREE.DirectionalLight(0xfff8f0, 3.35));
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.bias = -0.0006;
-    sun.shadow.normalBias = 0.03;
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.04;
+    sun.shadow.radius = 3;
     scene.add(sun, sun.target);
+    const fireLight = (x, z) => {
+      const l = new THREE.PointLight(0xff9440, 0, 12, 2);
+      l.position.set(x, 1.6, z);
+      scene.add(l);
+      return l;
+    };
+    this.lightBlue = fireLight(F[0], F[1]);
+    this.lightRed = fireLight(RF[0], RF[1]);
+    this.lightOrange = fireLight(O[0], O[1]);
+    this.lightTown = fireLight(0, 0);
+    this.lightTown.position.y = 3.2;
+    this.lightTown.color.set(0xffb060);
 
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), snowGroundMaterial(1600));
     ground.rotation.x = -Math.PI / 2;
@@ -362,6 +377,8 @@ export class Director {
     const gb = t < 11.3 ? 4.6 * (0.6 + 0.4 * fireLevel) : t < 11.55 ? 4 : 7.5;
     this.glowBlue.scale.setScalar(gb * (1 + 0.04 * Math.sin(osc * 13)));
     this.glowBlue.material.opacity = t < 11.55 ? 0.16 : 0.3;
+    this.lightBlue.intensity = campOn ? (t < 11.55 ? 4 * Math.max(fireLevel, 0.35) : 8 * Math.max(furnaceIn, f2 ? 1 : 0)) : 0;
+    this.lightBlue.position.y = t < 11.55 ? 1.3 : 2.6;
     if (campOn) {
       if (t < 11.3) glow.add(F[0], 0.8, F[1], 3.4 * fireLevel + 0.6, 0xff8a2a, 0.75);
       else if (t < 11.55) glow.add(F[0], 0.5, F[1], 3.2, 0xff8a2a, 0.8);
@@ -428,6 +445,7 @@ export class Director {
     this.glowRed.scale.setScalar(4.4 * (1 + 0.04 * Math.sin(osc * 11)));
     this.glowRed.material.opacity = 0.16 * redFire;
     if (redOn) glow.add(RF[0], 0.8, RF[1], 3.2 * redFire + 0.5, 0xff8a2a, 0.7);
+    this.lightRed.intensity = redOn ? 3.5 * redFire : 0;
     this.rack.visible = redOn;
     this.rack.userData.logs.forEach((l, i) => (l.visible = t < 7.9 + i * 0.15));
     if (fireR > 0 && t < 5) this.fenceFire(this.redFence, fireR, vanR, t);
@@ -455,6 +473,7 @@ export class Director {
     this.glowOrange.visible = orangeOn && warm > 0.01;
     this.glowOrange.scale.setScalar(10.5);
     this.glowOrange.material.opacity = 0.5 * warm;
+    this.lightOrange.intensity = orangeOn ? 8 * Math.max(warm, 0.15) : 0;
     this.cabinsO.forEach((c, i) => {
       c.visible = orangeOn;
       c.userData.winMat.color.setRGB(1, 0.83, 0.42).multiplyScalar(lerp(1, 0.25, frozen));
@@ -636,6 +655,7 @@ export class Director {
 
     /* ------------------------------------------------ town ------------ */
     this.town.visible = townOn;
+    this.lightTown.intensity = townOn ? 10 : 0;
     this.patchTown.visible = townOn;
     this.patchTown.scale.setScalar(20.5);
     this.glowTown.visible = townOn;
