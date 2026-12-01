@@ -385,19 +385,29 @@ export class Director {
     const gb = t < 11.3 ? 4.6 * (0.6 + 0.4 * fireLevel) : t < 11.55 ? 4 : 4.2;
     this.glowBlue.scale.setScalar(gb * (1 + 0.04 * Math.sin(osc * 13)));
     this.glowBlue.material.opacity = t < 11.55 ? 0.16 : 0.1;
-    this.lightBlue.intensity = campOn ? (t < 11.55 ? 4 * Math.max(fireLevel, 0.35) : 12 * Math.max(furnaceIn, f2 ? 1 : 0)) : 0;
-    this.lightBlue.position.y = t < 11.55 ? 1.3 : 0.55;
-    this.lightBlue.color.setHex(t < 11.55 ? 0xff9440 : 0xff7a28);
+    // The barrel light sits on the metal. Dropping it to the hearth left the staves at #52474f.
+    this.lightBlue.intensity = campOn ? (t < 11.55 ? 4 * Math.max(fireLevel, 0.35) : 8 * Math.max(furnaceIn, f2 ? 1 : 0)) : 0;
+    this.lightBlue.position.y = t < 11.55 ? 1.3 : 2.5;
+    this.lightBlue.color.setHex(0xff9440);
+    const mouth = this.furnace.userData.melt?.material;
+    const mouthCore = this.furnace.userData.melt2?.material;
+    if (mouth) mouth.color.setHex(0xff6a10);
+    if (mouthCore) mouthCore.color.setHex(0xffc010);
     if (campOn) {
       if (t < 11.3) glow.add(F[0], 0.8, F[1], 3.4 * fireLevel + 0.6, 0xff8a2a, 0.75);
       else if (t < 11.55) glow.add(F[0], 0.5, F[1], 3.2, 0xff8a2a, 0.8);
       else if (!f2) {
-        const mouth = 2.58 * this.furnace.scale.y + 0.2;
-        glow.add(F[0], 0.42, F[1], 2.3, 0xe07020, 0.72 * furnaceIn);
-        glow.add(F[0], mouth, F[1], 1.2, 0xffb23a, 0.35 * furnaceIn);
-        for (let i = 0; i < 14; i++) {
+        const my = 2.58 * this.furnace.scale.y + 0.2;
+        // Saturated orange in the gaps between the hearth stones. Normal blend, so bloom cannot wash it to cream.
+        const sc = this.furnace.scale.x;
+        for (let i = 0; i < 7; i++) {
+          const a = ((i + 0.5) / 7) * Math.PI * 2 + 0.2;
+          const r = 1.22 * sc;
+          glow.add(F[0] + Math.cos(a) * r, 0.46, F[1] + Math.sin(a) * r, 0.5, 0xff1e04, furnaceIn, 0.62);
+        }
+        for (let i = 0; i < 6; i++) {
           const ph = (osc * (0.7 + hash(i) * 0.6) + hash(i * 3)) % 1;
-          glow.add(F[0] + (hash(i * 7) - 0.5) * 1.6 + ph * 0.6, mouth + ph * 2.6, F[1] + (hash(i * 9) - 0.5) * 1.2, 0.22, 0xffc04a, 1 - ph);
+          glow.add(F[0] + (hash(i * 7) - 0.5) * 0.45, my + ph * 0.8, F[1] + (hash(i * 9) - 0.5) * 0.35, 0.1, 0xff5a10, (1 - ph) * 0.35);
         }
       } else glow.add(F[0], 1.2, F[1], 7, 0xff3a22, 0.55);
       // furnace arrival burst
