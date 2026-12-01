@@ -35,7 +35,7 @@ const HELP_S = 0.82;
 const face = (from, to) => Math.atan2(to[0] - from[0], to[1] - from[1]);
 
 const mainPath = new Path([
-  [0.1, -7.7, -7.1], [0.8, -3.3, -8.3, -0.35], [2.1, -3.3, -8.3], [2.4, -1.3, -5.9, -0.5], [3.2, -1.3, -5.9],
+  [0.1, -6.0, -7.42], [0.8, -1.6, -8.62, -0.35], [2.1, -1.6, -8.62], [2.4, -1.3, -5.9, -0.5], [3.2, -1.3, -5.9],
   [3.65, -3.3, -8.3, -0.75], [6.65, -3.3, -8.3], [6.9, -7.0, -6.6], [7.05, -8.6, -8.2], [7.7, -13.0, -17.5, face([-13, -17.5], RACK)],
   [8.75, -13.0, -17.5], [9.4, -8.6, -10.4], [9.6, -8.6, -8.2], [9.75, -7.0, -6.6], [10.15, -2.2, -5.4, face([-2.2, -5.4], F)], [11.5, -2.2, -5.4],
   [12.3, 0.4, -7.6, Math.PI], [12.55, 0.4, -7.7], [12.95, -4.6, -6.4, face([-4.6, -6.4], B1)], [14.6, -4.6, -6.4], [14.85, -6.6, -6.2], [15.05, -8.3, -7.9],
@@ -58,8 +58,8 @@ const redPath = new Path([
 ]);
 const bear1Path = new Path([
   [0.1, -8.3, -30.5], [1.1, -7.1, -22.1, -0.5], [4.65, -7.1, -22.1], [5.1, -10.9, -16.8], [5.4, -10.9, -16.8],
-  [6.1, -10.2, -19.8], [6.85, -9.6, -21.8], [7.6, -12.3, -26.0], [8.1, -12.5, -25.5, -1.9], [8.7, -12.1, -25.0, 0],
-  [9, -12.1, -24.4], [9.85, -8.6, -15.6], [10.1, B1[0], B1[1], face(B1, [-4.6, -6.4])], [10.7, B1[0], B1[1]],
+  [6.1, -10.2, -19.8], [6.85, -9.6, -21.8], [7.6, -9.25, -26.57], [8.1, -9.45, -26.07, -1.9], [8.7, -9.05, -25.57, 0],
+  [9, -9.05, -24.97], [9.85, -8.6, -15.6], [10.1, B1[0], B1[1], face(B1, [-4.6, -6.4])], [10.7, B1[0], B1[1]],
   [11.4, -4.2, -12.6], [11.6, -4.2, -12.6], [11.9, -9.5, -15.5, face([-9.5, -15.5], F)], [12.366, -9.5, -15.5], [12.367, -4.4, -14.5, face([-4.4, -14.5], [0.4, -7.6])],
   [12.6, -4.4, -14.5], [12.95, B1[0], B1[1], face(B1, [-4.6, -6.4])], [40.1, B1[0], B1[1]],
 ]);
@@ -201,16 +201,14 @@ export class Director {
     this.shield.renderOrder = 4;
     scene.add(this.shield);
 
-    /* trees: a belt to the north plus sparse ones all around */
+    /* Distant spruce belt. Close enough to fill the frame-16 horizon, far enough
+       that the return shot (file 736) is open snow with no tree shadows. */
     const spots = [];
-    for (let i = 0; i < 980; i++) {
-      const north = i < 720;
-      const x = north ? -170 + hash(i * 1.1) * 360 : -150 + hash(i * 1.1) * 320;
-      const z = north ? -26 - hash(i * 2.3) * 130 : -40 + hash(i * 2.3) * 130;
-      const clear = [[0, 0, 20], [F[0], F[1], 16], [RC[0], RC[1], 12], [O[0], O[1], 16], [-8, -24, 8]];
-      if (clear.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r)) continue;
-      if (!north && hash(i * 5.7) < 0.55) continue;
-      spots.push([x, z, 0.7 + hash(i * 3.9) * 0.45]);
+    for (let i = 0; i < 78; i++) {
+      const x = -62 + hash(i * 1.7) * 78;
+      const z = -56 - hash(i * 2.9) * 78;
+      const s = 1.2 + hash(i * 4.1) * 0.85;
+      spots.push([x, z, s]);
     }
     this.trees = makeTrees(spots);
     scene.add(this.trees);
@@ -293,6 +291,7 @@ export class Director {
       : easeName === 'in15' ? Math.pow(raw, 1.35)
       : easeName === 'out2' ? 1 - (1 - raw) * (1 - raw)
       : easeName === 'soft' ? (1 - (1 - raw) * (1 - raw)) * 0.4 + smooth(raw) * 0.6
+      : easeName === 'town' ? raw * 0.55 + smooth(raw) * 0.45
       : easeName === 'out' ? easeOut(raw)
       : smooth(raw);
     const p = [0, 1, 2, 3, 4, 5].map((k) => lerp(a[k], b[k], shaped));
@@ -383,17 +382,19 @@ export class Director {
       c.scale.setScalar(Math.max(0.01, cabinIn));
     });
     this.glowBlue.visible = campOn;
-    const gb = t < 11.3 ? 4.6 * (0.6 + 0.4 * fireLevel) : t < 11.55 ? 4 : 7.5;
+    const gb = t < 11.3 ? 4.6 * (0.6 + 0.4 * fireLevel) : t < 11.55 ? 4 : 4.2;
     this.glowBlue.scale.setScalar(gb * (1 + 0.04 * Math.sin(osc * 13)));
-    this.glowBlue.material.opacity = t < 11.55 ? 0.16 : 0.3;
-    this.lightBlue.intensity = campOn ? (t < 11.55 ? 4 * Math.max(fireLevel, 0.35) : 8 * Math.max(furnaceIn, f2 ? 1 : 0)) : 0;
-    this.lightBlue.position.y = t < 11.55 ? 1.3 : 2.6;
+    this.glowBlue.material.opacity = t < 11.55 ? 0.16 : 0.1;
+    this.lightBlue.intensity = campOn ? (t < 11.55 ? 4 * Math.max(fireLevel, 0.35) : 12 * Math.max(furnaceIn, f2 ? 1 : 0)) : 0;
+    this.lightBlue.position.y = t < 11.55 ? 1.3 : 0.55;
+    this.lightBlue.color.setHex(t < 11.55 ? 0xff9440 : 0xff7a28);
     if (campOn) {
       if (t < 11.3) glow.add(F[0], 0.8, F[1], 3.4 * fireLevel + 0.6, 0xff8a2a, 0.75);
       else if (t < 11.55) glow.add(F[0], 0.5, F[1], 3.2, 0xff8a2a, 0.8);
       else if (!f2) {
         const mouth = 2.58 * this.furnace.scale.y + 0.2;
-        glow.add(F[0], mouth, F[1], 3.0, 0xffb23a, 0.8 * furnaceIn);
+        glow.add(F[0], 0.42, F[1], 2.3, 0xe07020, 0.72 * furnaceIn);
+        glow.add(F[0], mouth, F[1], 1.2, 0xffb23a, 0.35 * furnaceIn);
         for (let i = 0; i < 14; i++) {
           const ph = (osc * (0.7 + hash(i) * 0.6) + hash(i * 3)) % 1;
           glow.add(F[0] + (hash(i * 7) - 0.5) * 1.6 + ph * 0.6, mouth + ph * 2.6, F[1] + (hash(i * 9) - 0.5) * 1.2, 0.22, 0xffc04a, 1 - ph);

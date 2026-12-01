@@ -58,7 +58,7 @@ export const CAMERA_KEYS = [
   // By file 0731 the blue camp is in the lower left and the bear is smaller, higher up.
   k(727, [8.2, -16.4, 26, 36, 0]), k(730, [6.4, -16.4, 32, 43, 0]), k(739, P.boss), k(922, P.boss),
   // S13 town zoom stays fast through f0936, in step with the wall.
-  k(923, P.boss), k(936, P.town, 'out2'), k(989, P.town),
+  k(923, P.boss), k(936, P.town, 'town'), k(989, P.town),
   // S14 hard cut into the end card at f0990
   k(990, P.end, 'cut'), [37.2, ...P.end2],
 ];
