@@ -48,8 +48,8 @@ export const CAMERA_KEYS = [
   k(381, P.fight, 'linear'), k(438, P.fight),
   // S8 wood pile f0439–f0449, hold, small pan f0468–f0477
   k(439, P.fight), k(449, P.pile), k(467, P.pile), k(468, P.pile),   k(477, P.carry), k(483, P.carry),
-  // S9. The move begins on f0483 so the first detected frame is the reference's f0484.
-  k(506, P.orangeFar, 'start'), k(542, P.orangeFar),
+  // S9. The move begins on f0483 so file 485 is the first step, and the steps follow the reference.
+  k(506, P.orangeFar, 's9'), k(542, P.orangeFar),
   // S10. A one-frame hold keeps the ease-in from tripping a frame early.
   k(543, P.orangeFar), k(544, P.orangeFar), k(558, P.tower, 'in15'), k(625, P.tower),
   // S11 whip. It starts on f0625 so the first step is f0627, and the ease stays under a cut.
