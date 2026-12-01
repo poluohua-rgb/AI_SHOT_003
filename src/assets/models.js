@@ -849,12 +849,21 @@ export function makeFurnace2() {
   band.position.y = 0.9;
   g.add(band);
   g.add(M(new THREE.CylinderGeometry(0.5, 0.6, 1.2, 8), blk, 1.3, 2.4, -0.2));
+  // Fire slots in the dome's lower skirt, between the footing beams; lit whenever the furnace is shown.
+  const glowMat = basic(0xff5a1e, { fog: false });
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
     const b = M(new THREE.BoxGeometry(0.5, 0.25, 1.6), lam(0x1c1a22), Math.cos(a) * 2.9, 0.3, Math.sin(a) * 2.9);
     b.rotation.y = -a + Math.PI / 2;
     g.add(b);
+    const as = a + Math.PI / 6;
+    const slot = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.32, 0.14), glowMat);
+    slot.position.set(Math.cos(as) * 2.3, 0.66, Math.sin(as) * 2.3);
+    slot.rotation.y = -as + Math.PI / 2;
+    slot.rotateX(-0.35);
+    g.add(slot);
   }
+  g.userData = { glowMat };
   return g;
 }
 
@@ -864,7 +873,7 @@ export function makeBigFurnace() {
   const dk = texMat('dark_iron', { repeat: [3, 1], fallback: 0x2c2a34 });
   g.add(M(new THREE.CylinderGeometry(3.4, 3.8, 0.9, 12), texMat('stone_blocks', { repeat: [4, 0.3], color: 0x9a98b0, fallback: 0x3a3844 }), 0, 0.45, 0));
   g.add(M(new THREE.CylinderGeometry(2.4, 2.9, 1.6, 12), dk, 0, 1.7, 0));
-  const glow = basic(0xffa23a);
+  const glow = basic(0xffa23a, { fog: false });
   const band = new THREE.Mesh(new THREE.CylinderGeometry(2.25, 2.35, 0.5, 12, 1, true), glow);
   band.position.y = 2.75;
   g.add(band);

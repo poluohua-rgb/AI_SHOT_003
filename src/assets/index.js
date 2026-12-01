@@ -20,7 +20,7 @@ export const API_VERSION = 1;
  * Characters expose root.pose(params) and root.userData joints.
  * Fences expose update({ open, burn, burnAt, vanish, hidden }), charAt, fire(front).
  * Campfires expose animate(t, level). Chunks exposes update(fn).
- * Cabins expose userData.roofMat / winMat, and (additive) userData.ridge, the ridge-top height. Furnaces expose userData.barrel / melt / melt2 / glowMat; the barrel furnace's base glow follows melt.visible. The town furnace exposes (additive) userData.glowMat.
+ * Cabins expose userData.roofMat / winMat, and (additive) userData.ridge, the ridge-top height. Furnaces expose userData.barrel / melt / melt2 / glowMat; the barrel furnace's base glow follows melt.visible. The dome and town furnaces expose (additive) userData.glowMat for their always-lit fire slots.
  * Towers expose setLevel(n) and userData.tier. Racks expose userData.logs.
  */
 export async function loadAssets(renderer) {
