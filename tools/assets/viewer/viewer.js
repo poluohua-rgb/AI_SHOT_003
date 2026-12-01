@@ -114,7 +114,7 @@ grid.position.x = x / 2;
 scene.add(grid);
 const span = Math.max(x, 4);
 const aspect = W / H;
-const halfH = Math.max(span / aspect / 2 + 0.5, 4);
+const halfH = Math.max(span / aspect / 2 + 0.5, Number(params.get('minh') || 4));
 const cam = new THREE.OrthographicCamera(-halfH * aspect, halfH * aspect, halfH, -halfH, -200, 200);
 if (view === 'front') cam.position.set(x / 2, halfH - 0.5, 50);
 else if (view === 'side') {

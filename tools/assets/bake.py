@@ -39,7 +39,10 @@ def save(name, arr, role, wrap, size, meta, alpha=None):
     a = np.clip(arr, 0, 1)
     if role == 'albedo' and name in TUNE:
         t = TUNE[name]
-        a = grade(a, t.get('gain', (1, 1, 1)), t.get('contrast', 1.0))
+        if t.get('detail', 1.0) != 1.0:
+            base = gauss_blur(a, a.shape[1] / 96)
+            a = np.clip(base + (a - base) * t['detail'], 0, 1)
+        a = grade(a, t.get('gain', (1, 1, 1)), t.get('contrast', 1.0), chroma=t.get('chroma', 1.0), tone=t.get('tone', 0.0))
     img = (a * 255 + 0.5).astype(np.uint8)
     if alpha is not None:
         img = np.dstack([img, (np.clip(alpha, 0, 1) * 255 + 0.5).astype(np.uint8)])
@@ -143,6 +146,18 @@ def bark_rgb(n, seed, dark, mid, light):
 def bark():
     rgb, hgt = bark_rgb(512, 41, '#4b2f31', '#6a4642', '#8a5d54')
     emit('bark', ('', rgb, 'albedo'), ('_n', normal_from_height(hgt * 7, 1.0), 'normal'))
+
+
+@recipe('stake', 512, use='orange camp stakes: pale sawn wood, u around, v along')
+def stake():
+    rgb, hgt = bark_rgb(512, 53, '#74432f', '#a76541', '#d39c6c')
+    emit('stake', ('', rgb, 'albedo'), ('_n', normal_from_height(hgt * 5, 1.0), 'normal'))
+
+
+@recipe('tower_log', 512, use='watchtower logs: dark plum-brown bark, u around, v along')
+def tower_log():
+    rgb, hgt = bark_rgb(512, 47, '#2a1a26', '#3e2737', '#6a5266')
+    emit('tower_log', ('', rgb, 'albedo'), ('_n', normal_from_height(hgt * 7, 1.0), 'normal'))
 
 
 @recipe('endgrain', 256, wrap='clamp', use='log end caps (CylinderGeometry cap UVs, centre at 0.5, 0.5)')
@@ -433,14 +448,21 @@ def wall_banner():
 
 @recipe('pine', 256, use='pine tiers (ConeGeometry UVs: u around, v up the slant)')
 def pine():
+    # Reference spruces: each tier is a snow load (#dee6f1, cool shading) over a ragged dark fringe of needles
+    # (#4e5a74..#8e98ac) along its lower rim, with icicle-like drips of snow running into the fringe.
     n = 256
     u, v = uv(n)
+    snowv = spectral(n, 174, beta=2.0, fmin=3, fmax=40)
+    snow = ramp(snowv, [(0, H('#c3cde0')), (0.5, H('#d6dfec')), (1, H('#e6edf6'))])
+    snow = shade(snow, 1 - 0.12 * smoothstep(0.3, 0.75, v))
     needles = spectral(n, 171, beta=1.6, fmin=6, fmax=80, stretch=(1, 5))
-    rgb = ramp(needles, [(0, H('#7f8aa0')), (0.5, H('#9aa5b8')), (1, H('#aeb8c8'))])
-    edge = 0.42 + (spectral(n, 172, beta=2.4, fmin=2, fmax=16) - 0.5) * 0.25
-    capm = smoothstep(edge - 0.04, edge + 0.04, 1 - v)
-    clumps = smoothstep(0.7, 0.85, spectral(n, 173, beta=2.2, fmin=4, fmax=30)) * (1 - capm)
-    rgb = mix(rgb, col(H('#dee6f1'), (n, n)), np.clip(capm + clumps * 0.8, 0, 1))
+    dark = ramp(needles, [(0, H('#4e5a74')), (0.5, H('#66738e')), (1, H('#8e98ac'))])
+    rag = (spectral(n, 172, beta=1.8, fmin=4, fmax=24, stretch=(4, 1)) - 0.5) * 0.22
+    drips = smoothstep(0.62, 0.8, spectral(n, 175, beta=1.4, fmin=8, fmax=40, stretch=(8, 1))) * 0.16
+    edge = 0.68 + rag + drips
+    fringe = smoothstep(edge - 0.025, edge + 0.025, v)
+    rgb = mix(snow, dark, fringe)
+    rgb = shade(rgb, 1 - 0.25 * smoothstep(0.9, 1.0, v))
     emit('pine', ('', rgb, 'albedo'))
 
 

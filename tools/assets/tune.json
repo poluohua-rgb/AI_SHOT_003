@@ -3,17 +3,21 @@
   "gain": [
    6.7831,
    2.4815,
-   1.2426
+   1.2597
   ],
-  "contrast": 0.6146
+  "contrast": 0.5,
+  "chroma": 1.2408,
+  "detail": 1.0
  },
  "band_red": {
   "gain": [
-   2.953,
+   3.0083,
    8.0,
    4.4012
   ],
-  "contrast": 0.703
+  "contrast": 0.5343,
+  "chroma": 1.5067,
+  "detail": 1.0
  },
  "bark": {
   "gain": [
@@ -21,23 +25,29 @@
    3.4399,
    3.099
   ],
-  "contrast": 0.8039
+  "contrast": 0.6486,
+  "chroma": 0.9805,
+  "detail": 1.0
  },
  "bear_fur": {
   "gain": [
-   6.8142,
-   3.7384,
-   2.4305
+   7.5321,
+   4.0148,
+   2.3709
   ],
-  "contrast": 0.5
+  "contrast": 0.5,
+  "chroma": 0.9045,
+  "detail": 1.0
  },
  "bear_scales": {
   "gain": [
    1.0477,
-   1.2303,
-   2.265
+   1.2434,
+   2.5868
   ],
-  "contrast": 1.6224
+  "contrast": 1.5239,
+  "chroma": 1.5067,
+  "detail": 1.0
  },
  "charred": {
   "gain": [
@@ -45,31 +55,39 @@
    1.8921,
    1.6894
   ],
-  "contrast": 2.5
+  "contrast": 2.5,
+  "chroma": 0.9194,
+  "detail": 1.0
  },
  "dirt_patch": {
   "gain": [
-   0.8505,
+   0.8423,
    0.7904,
    0.7541
   ],
-  "contrast": 0.5
+  "contrast": 0.5,
+  "chroma": 1.3074,
+  "detail": 1.0
  },
  "meat": {
   "gain": [
-   3.1896,
-   1.7794,
-   1.8322
+   3.4661,
+   1.645,
+   1.811
   ],
-  "contrast": 2.5
+  "contrast": 2.5,
+  "chroma": 1.7179,
+  "detail": 1.0
  },
  "metal": {
   "gain": [
-   1.9424,
-   1.848,
-   1.3662
+   1.7935,
+   1.7778,
+   1.3933
   ],
-  "contrast": 0.5
+  "contrast": 0.5,
+  "chroma": 0.8136,
+  "detail": 1.0
  },
  "parka_chief": {
   "gain": [
@@ -77,7 +95,9 @@
    1.1659,
    0.9347
   ],
-  "contrast": 0.5
+  "contrast": 0.5,
+  "chroma": 0.8135,
+  "detail": 1.0
  },
  "parka_chief_sleeve": {
   "gain": [
@@ -85,15 +105,19 @@
    1.1659,
    0.9347
   ],
-  "contrast": 0.5
+  "contrast": 0.5,
+  "chroma": 0.8135,
+  "detail": 1.0
  },
  "pine": {
   "gain": [
-   0.5922,
-   0.6891,
-   0.7406
+   0.9477,
+   0.9745,
+   0.9459
   ],
-  "contrast": 0.503
+  "contrast": 1.1884,
+  "chroma": 1.539,
+  "detail": 1.0
  },
  "planks": {
   "gain": [
@@ -105,58 +129,92 @@
  },
  "roof_blue": {
   "gain": [
-   4.7256,
-   1.932,
-   1.9094
+   6.6929,
+   2.1917,
+   2.0324
   ],
-  "contrast": 1.3151
+  "contrast": 1.3826,
+  "chroma": 0.8694,
+  "detail": 1.0
  },
  "roof_gold": {
   "gain": [
-   0.7114,
-   0.6311,
-   0.3448
+   0.704,
+   0.6224,
+   0.3384
   ],
-  "contrast": 1.5911
+  "contrast": 1.5816,
+  "chroma": 0.9651,
+  "detail": 1.0
  },
  "roof_town": {
   "gain": [
-   0.8461,
-   0.8313,
-   1.6767
+   0.8816,
+   0.8413,
+   1.7706
   ],
-  "contrast": 0.998
+  "contrast": 1.004,
+  "chroma": 1.0739,
+  "detail": 1.0
  },
  "snow": {
   "gain": [
-   1.4275,
-   2.0499,
-   2.0703
+   1.4772,
+   2.2646,
+   2.2751
   ],
-  "contrast": 0.5084
+  "contrast": 0.5146,
+  "chroma": 1.4407,
+  "detail": 1.0
  },
  "split_wood": {
   "gain": [
-   7.2471,
+   8.0,
    1.7152,
    1.2992
   ],
-  "contrast": 1.9719
+  "contrast": 1.926,
+  "chroma": 1.6484,
+  "detail": 1.0
+ },
+ "stake": {
+  "gain": [
+   1.3455,
+   1.1471,
+   1.0495
+  ],
+  "contrast": 1.2604,
+  "chroma": 1.7481,
+  "detail": 1.0
  },
  "stone_blocks": {
   "gain": [
    1.9274,
    2.1099,
-   3.0888
+   3.1608
   ],
-  "contrast": 2.1386
+  "contrast": 2.2054,
+  "chroma": 1.1564,
+  "detail": 1.0
+ },
+ "tower_log": {
+  "gain": [
+   1.5191,
+   1.6114,
+   1.3565
+  ],
+  "contrast": 1.0653,
+  "chroma": 1.3475,
+  "detail": 1.0
  },
  "wall_banner": {
   "gain": [
    1.9274,
    2.1099,
-   3.0888
+   3.1608
   ],
-  "contrast": 2.1386
+  "contrast": 2.2054,
+  "chroma": 1.1564,
+  "detail": 1.0
  }
 }

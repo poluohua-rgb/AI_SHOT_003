@@ -220,7 +220,7 @@ export class Fence {
     const capGeo = stakes
       ? new THREE.ConeGeometry(R * 0.42, 0.075, 10).translate(0, -0.012 - 0.0375 + 0.002, 0)
       : new THREE.CylinderGeometry(R * 0.94, R * 0.94, 0.03, 12);
-    const postMat = barkPostMaterial();
+    const postMat = barkPostMaterial(stakes ? 'stake' : 'bark');
     this.post = new THREE.InstancedMesh(postGeo, postMat, N);
     this.band = new THREE.InstancedMesh(bandGeo, bandMaterial(band), N);
     const capMat = stakes
@@ -236,12 +236,7 @@ export class Fence {
     }
     // With the bark texture the instance colour only varies brightness; update() still darkens burnt posts,
     // which barkPostMaterial reads to switch to the charred texture.
-    // Orange-camp stakes are pale sawn wood: a >1 instance colour brightens the bark without reading as burnt.
-    this.barkColors = this.posts.map((p) =>
-      stakes && postMat.map
-        ? new THREE.Color(1.75, 0.92, 0.42).multiplyScalar(1 + (p.r1 - 0.5) * 0.12)
-        : new THREE.Color(postMat.map ? 0xffffff : PAL.bark).offsetHSL(0, 0, (p.r1 - 0.5) * 0.06),
-    );
+    this.barkColors = this.posts.map((p) => new THREE.Color(postMat.map ? 0xffffff : PAL.bark).offsetHSL(0, 0, (p.r1 - 0.5) * 0.06));
     this.state = null;
     this.update({});
   }
@@ -339,10 +334,10 @@ const _c2 = new THREE.Color();
  * Fence post material: bark, blending to charred spikes with glowing embers as Fence.update() darkens the
  * instance colour towards 0x15131a.
  */
-function barkPostMaterial() {
-  const map = tex('bark', [2, 1]);
+function barkPostMaterial(name = 'bark') {
+  const map = tex(name, [2, 1]);
   if (!map) return new THREE.MeshLambertMaterial({ flatShading: true });
-  const m = new THREE.MeshLambertMaterial({ map, normalMap: tex('bark_n', [2, 1]) });
+  const m = new THREE.MeshLambertMaterial({ map, normalMap: tex(`${name}_n`, [2, 1]) });
   m.normalScale.set(0.6, 0.6);
   const charMap = tex('charred');
   const emberMap = tex('charred_e');
@@ -929,7 +924,7 @@ export function makeCabin({ style = 'blue', w = 2.9, d = 2.2, h = 1.3, roof } = 
 export function makeTower() {
   const g = G();
   const wood = texMat('planks', { fallback: 0x9a5c3e });
-  const log = texMat('bark', { color: 0x9ca1bf, repeat: [1, 2], fallback: 0x4a3240 });
+  const log = texMat('tower_log', { repeat: [1, 2], fallback: 0x4a3240 });
   const dk = log;
   const H = 4.6;
   const B = 0.8;
@@ -1062,16 +1057,19 @@ export function makeRack() {
 export function makeTrees(spots) {
   const g = G();
   const n = spots.length;
-  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.2, 1, 5).translate(0, 0.5, 0), lam(0x4a3a40), n);
-  const low = new THREE.InstancedMesh(new THREE.ConeGeometry(1.15, 2.0, 7).translate(0, 1.7, 0), texMat('pine', { color: 0xd4dce8, fallback: 0x9db4cc }), n);
-  const mid = new THREE.InstancedMesh(new THREE.ConeGeometry(0.9, 1.7, 7).translate(0, 2.8, 0), texMat('pine', { fallback: 0xc4d4e6 }), n);
-  const top = new THREE.InstancedMesh(new THREE.ConeGeometry(0.6, 1.5, 7).translate(0, 3.8, 0), texMat('pine', { fallback: 0xe9f0f9 }), n);
+  // Reference spruces: a tall reddish trunk and four snow-laden tiers.
+  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.15, 1.6, 6).translate(0, 0.8, 0), lam(0x7a5a60), n);
+  const pine = texMat('pine', { fallback: 0xdde5f0 });
+  const tiers = [[1.05, 1.15, 1.0], [0.85, 1.0, 1.65], [0.64, 0.9, 2.25], [0.42, 0.8, 2.8]].map(
+    ([r, h, y]) => new THREE.InstancedMesh(new THREE.ConeGeometry(r, h, 9).translate(0, y + h / 2, 0), pine, n),
+  );
+  const [low, mid, top, tip] = tiers;
   spots.forEach(([x, z, s], i) => {
     _q.setFromEuler(_e.set(0, hash(i * 3.7) * 6, 0));
     _m4.compose(_v.set(x, 0, z), _q, _s.set(s, s, s));
-    for (const m of [trunk, low, mid, top]) m.setMatrixAt(i, _m4);
+    for (const m of [trunk, low, mid, top, tip]) m.setMatrixAt(i, _m4);
   });
-  for (const m of [trunk, low, mid, top]) {
+  for (const m of [trunk, low, mid, top, tip]) {
     m.castShadow = true;
     m.frustumCulled = false;
     g.add(m);

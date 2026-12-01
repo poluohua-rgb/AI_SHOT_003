@@ -90,7 +90,8 @@ for name, spec in regions.items():
     c.update({'cat': spec['cat'], 'how': how, 'n': ours['n'],
               'ref_rgb': '#%02x%02x%02x' % tuple(int(v) for v in refstats[name]['rgb']),
               'our_rgb': '#%02x%02x%02x' % tuple(int(v) for v in ours['rgb']),
-              'ref_sd': [round(v, 1) for v in refstats[name]['sd']], 'our_sd': [round(v, 1) for v in ours['sd']]})
+              'ref_sd': [round(v, 1) for v in refstats[name]['sd']], 'our_sd': [round(v, 1) for v in ours['sd']],
+              'diag': {k: [refstats[name].get(k), ours.get(k)] for k in ('spec16', 'spec32', 'orient')}})
     results[name] = c
     if boxes:
         crops.append((name, boxes[0]))

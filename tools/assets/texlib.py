@@ -116,10 +116,24 @@ def lin_to_srgb(c):
     return np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
 
 
-def grade(rgb, gain=(1, 1, 1), contrast=1.0, pivot=None):
-    """Colour correction in linear light: scale by gain, then stretch contrast around the mean (or pivot)."""
+def grade(rgb, gain=(1, 1, 1), contrast=1.0, pivot=None, chroma=1.0, tone=0.0):
+    """Colour correction in linear light: scale by gain, stretch contrast around the mean (or pivot),
+    then scale the red-green / yellow-blue deviation from the mean colour (chroma: scalar or (a, b)) and
+    tie yellow-blue to luminance (tone > 0: brighter is warmer), keeping each pixel's luminance."""
     lin = srgb_to_lin(rgb) * np.array(gain, np.float32)
     if contrast != 1.0:
         m = lin.reshape(-1, 3).mean(0) if pivot is None else np.array(pivot, np.float32)
         lin = m + (lin - m) * contrast
-    return lin_to_srgb(lin)
+    ca, cb = (chroma, chroma) if np.isscalar(chroma) else chroma
+    if (ca, cb) != (1.0, 1.0) or tone:
+        # opponent axes: Y luminance, A red-green, B yellow-blue
+        opp = lin @ _OPP.T
+        m = opp.reshape(-1, 3).mean(0)
+        opp[..., 1] = m[1] + (opp[..., 1] - m[1]) * ca
+        opp[..., 2] = m[2] + (opp[..., 2] - m[2]) * cb + tone * (opp[..., 0] - m[0])
+        lin = opp @ _OPP_INV.T
+    return lin_to_srgb(np.maximum(lin, 0))
+
+
+_OPP = np.array([[0.2126, 0.7152, 0.0722], [1.0, -1.0, 0.0], [0.5, 0.5, -1.0]], np.float32)
+_OPP_INV = np.linalg.inv(_OPP).astype(np.float32)

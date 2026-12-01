@@ -791,6 +791,34 @@
    "generator": "tools/assets/bake.py:split_wood",
    "use": "flying sticks / planks from the bear burst: u across, v along"
   },
+  "stake": {
+   "file": "stake.webp",
+   "size": [
+    512,
+    512
+   ],
+   "role": "albedo",
+   "wrap": "repeat",
+   "colorSpace": "srgb",
+   "alpha": false,
+   "source": "procedural",
+   "generator": "tools/assets/bake.py:stake",
+   "use": "orange camp stakes: pale sawn wood, u around, v along"
+  },
+  "stake_n": {
+   "file": "stake_n.webp",
+   "size": [
+    512,
+    512
+   ],
+   "role": "normal",
+   "wrap": "repeat",
+   "colorSpace": "linear",
+   "alpha": false,
+   "source": "procedural",
+   "generator": "tools/assets/bake.py:stake_n",
+   "use": "orange camp stakes: pale sawn wood, u around, v along"
+  },
   "stone_blocks": {
    "file": "stone_blocks.webp",
    "size": [
@@ -874,6 +902,34 @@
    "source": "procedural",
    "generator": "tools/assets/bake.py:timber_n",
    "use": "carried plank stacks and rack logs: dark bark with lit ridges"
+  },
+  "tower_log": {
+   "file": "tower_log.webp",
+   "size": [
+    512,
+    512
+   ],
+   "role": "albedo",
+   "wrap": "repeat",
+   "colorSpace": "srgb",
+   "alpha": false,
+   "source": "procedural",
+   "generator": "tools/assets/bake.py:tower_log",
+   "use": "watchtower logs: dark plum-brown bark, u around, v along"
+  },
+  "tower_log_n": {
+   "file": "tower_log_n.webp",
+   "size": [
+    512,
+    512
+   ],
+   "role": "normal",
+   "wrap": "repeat",
+   "colorSpace": "linear",
+   "alpha": false,
+   "source": "procedural",
+   "generator": "tools/assets/bake.py:tower_log_n",
+   "use": "watchtower logs: dark plum-brown bark, u around, v along"
   },
   "trench": {
    "file": "trench.webp",

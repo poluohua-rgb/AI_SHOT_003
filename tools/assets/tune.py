@@ -19,11 +19,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TEXTURES = {
     'snow': ['snow'], 'dirt': ['dirt_patch'], 'fence_bark': ['bark'], 'fence_band': ['band_blue'],
     'fence_band_red': ['band_red'], 'roof_blue': ['roof_blue'], 'roof_gold': ['roof_gold'], 'furnace': ['metal'],
-    'tower_wood': ['planks'], 'town_wall': ['wall_banner', 'stone_blocks'], 'town_roof': ['roof_town'], 'trees': ['pine'],
+    'tower_wood': ['tower_log'], 'town_wall': ['wall_banner', 'stone_blocks'], 'town_roof': ['roof_town'], 'trees': ['pine'],
     'bear_white': ['bear_fur'], 'bear_scales': ['bear_scales'], 'parka': ['parka_chief', 'parka_chief_sleeve'],
-    'meat': ['meat'], 'sticks': ['split_wood'], 'charred': ['charred'],
+    'meat': ['meat'], 'sticks': ['split_wood'], 'charred': ['charred'], 'fence_orange': ['stake'],
 }
-LIMITS = {'gain': (0.25, 8.0), 'contrast': (0.5, 2.5)}
+LIMITS = {'gain': (0.25, 8.0), 'contrast': (0.25, 2.5), 'chroma': (0.3, 4.0), 'tone': (-1.5, 1.5), 'detail': (0.25, 3.0)}
 
 
 def lin(hexc):
@@ -34,6 +34,7 @@ def lin(hexc):
 ap = argparse.ArgumentParser()
 ap.add_argument('run')
 ap.add_argument('--rate', type=float, default=0.8)
+ap.add_argument('--detail', action='store_true', help='also fit the high-frequency detail gain from the spectrum')
 args = ap.parse_args()
 score = json.load(open(os.path.join(args.run, 'score.json')))['materials']
 path = os.path.join(HERE, 'tune.json')
@@ -46,8 +47,23 @@ for region, names in TEXTURES.items():
     ratio = (lin(r['ref_rgb']) + 1e-3) / (lin(r['our_rgb']) + 1e-3)
     gain = np.clip(np.array(t['gain']) * ratio ** args.rate, *LIMITS['gain'])
     contrast = float(np.clip(t['contrast'] * (1 / max(r['sd_ratio'][0], 0.05)) ** (args.rate * 0.75), *LIMITS['contrast']))
-    entry = {'gain': [round(float(g), 4) for g in gain], 'contrast': round(contrast, 4)}
+    c0 = t.get('chroma', 1.0)
+    c0 = [c0, c0] if np.isscalar(c0) else c0
+    chroma = [round(float(np.clip(c * (1 / max(r['sd_ratio'][k], 0.05)) ** (args.rate * 0.75), *LIMITS['chroma'])), 4) for k, c in ((1, c0[0]), (2, c0[1]))]
+    tone = t.get('tone', 0.0)
+    if r['sd_ratio'][2] < 0.8 and chroma[1] >= LIMITS['chroma'][1] * 0.5:
+        tone = round(float(np.clip(tone + 0.25 * args.rate, *LIMITS['tone'])), 4)
+    detail = t.get('detail', 1.0)
+    diag = r.get('diag', {})
+    hi = []
+    for key in ('spec16', 'spec32'):
+        ref_b, our_b = diag.get(key, [None, None])
+        if ref_b and our_b:
+            hi += [10 * (o - f) for f, o in list(zip(ref_b, our_b))[-2:] if f is not None and o is not None]
+    if hi and args.detail:
+        detail = float(np.clip(detail * 10 ** (-np.mean(hi) / 20 * args.rate), *LIMITS['detail']))
+    entry = {'gain': [round(float(g), 4) for g in gain], 'contrast': round(contrast, 4), 'chroma': chroma, 'tone': tone, 'detail': round(detail, 4)}
     for n in names:
         tune[n] = entry
-    print(f"{region:14s} -> {names[0]:12s} gain {entry['gain']} contrast {entry['contrast']}")
+    print(f"{region:14s} -> {names[0]:12s} {entry}")
 json.dump(dict(sorted(tune.items())), open(path, 'w'), indent=1)
