@@ -160,4 +160,71 @@ window.__id = (on) => {
 };
 window.__director = director;
 window.__render = () => (renderer.render(scene, director.camera), true);
+const _bb = new THREE.Box3();
+const _v3 = new THREE.Vector3();
+const _rt = new THREE.WebGLRenderTarget(720, 900);
+/** Pixel boxes [x0, y0, x1, y1, area] of named director objects (occluded parts excluded) at the last seek. */
+window.__masks = (names) => {
+  const objs = [];
+  for (const name of names) {
+    let obj = director;
+    for (const k of name.split('.')) obj = obj && obj[k];
+    if (obj && obj.isObject3D) objs.push([name, obj]);
+  }
+  director.update(lastT);
+  setId(true);
+  const owner = new Map();
+  objs.forEach(([, obj], i) => obj.traverse((o) => o.isMesh && owner.set(o, i)));
+  const mats = objs.map((_, i) => new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB((i + 1) / 255, 1, 0, THREE.LinearSRGBColorSpace) }));
+  const swapped = [];
+  scene.traverse((o) => {
+    if (!o.isMesh || !o.visible) return;
+    swapped.push([o, o.material]);
+    o.material = owner.has(o) ? mats[owner.get(o)] : black;
+  });
+  const prevSize = renderer.getRenderTarget();
+  renderer.setRenderTarget(_rt);
+  renderer.render(scene, director.camera);
+  const buf = new Uint8Array(720 * 900 * 4);
+  renderer.readRenderTargetPixels(_rt, 0, 0, 720, 900, buf);
+  renderer.setRenderTarget(prevSize);
+  for (const [o, m] of swapped) o.material = m;
+  setId(false);
+  const box = objs.map(() => [Infinity, Infinity, -Infinity, -Infinity, 0]);
+  for (let y = 0; y < 900; y++) for (let x = 0; x < 720; x++) {
+    const i = (y * 720 + x) * 4;
+    if (buf[i + 1] < 128) continue;
+    const k = buf[i] - 1;
+    if (k < 0 || k >= objs.length) continue;
+    const b = box[k], yy = 899 - y;
+    if (x < b[0]) b[0] = x; if (x > b[2]) b[2] = x; if (yy < b[1]) b[1] = yy; if (yy > b[3]) b[3] = yy; b[4]++;
+  }
+  const out = {};
+  objs.forEach(([n], i) => { if (box[i][4]) out[n] = box[i]; });
+  return out;
+};
+/** Screen-space boxes [x0, y0, x1, y1] (720x900 px) of the visible meshes of named director objects at the last seek. */
+window.__boxes = (names) => {
+  const out = {};
+  const cam = director.camera;
+  for (const name of names) {
+    let obj = director;
+    for (const k of name.split('.')) obj = obj && obj[k];
+    if (!obj || !obj.isObject3D) continue;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    obj.updateMatrixWorld(true);
+    obj.traverseVisible((o) => {
+      if (!o.isMesh || o.isInstancedMesh) return;
+      o.geometry.computeBoundingBox();
+      _bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+      for (let i = 0; i < 8; i++) {
+        _v3.set(i & 1 ? _bb.max.x : _bb.min.x, i & 2 ? _bb.max.y : _bb.min.y, i & 4 ? _bb.max.z : _bb.min.z).project(cam);
+        const x = (_v3.x * 0.5 + 0.5) * 720, y = (-_v3.y * 0.5 + 0.5) * 900;
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      }
+    });
+    if (x0 < Infinity) out[name] = [x0, y0, x1, y1].map((v) => Math.round(v));
+  }
+  return out;
+};
 window.__ready = Promise.resolve(window.__seek(0));

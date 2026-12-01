@@ -189,29 +189,41 @@ export class Fence {
    * @param o.gap    {a, w} static opening (radians) or null
    * @param o.gate   {a, w} opening closed by two swinging halves or null
    */
-  constructor({ cx, cz, r, band, gap = null, gates = [], seed = 1, postH = 1.15, spacing = 0.58 }) {
+  constructor({ cx, cz, r, band, gap = null, gates = [], seed = 1, postH = 1.15, spacing = 0.3 }) {
     Object.assign(this, { cx, cz, r, gap, gates });
     const n = Math.round((2 * Math.PI * r) / spacing);
+    // Reference palisades: slim logs packed edge to edge, nearly level tops, a taller marker log every ~7.
+    const stakes = band === PAL.orange;
     this.posts = [];
     for (let i = 0; i < n; i++) {
       const a = -Math.PI + (i / n) * Math.PI * 2;
       if (gap && Math.abs(angDiff(a, gap.a)) < gap.w / 2) continue;
+      const marker = !stakes && i % 7 === 3;
       this.posts.push({
         a,
-        h: postH * (0.9 + 0.22 * hash(seed * 31 + i)),
+        h: postH * (marker ? 1.13 : 0.96 + 0.08 * hash(seed * 31 + i)),
         r1: hash(seed * 57 + i * 3),
         r2: hash(seed * 91 + i * 7),
         r3: hash(seed * 13 + i * 11),
       });
     }
     const N = this.posts.length;
-    const postGeo = new THREE.CylinderGeometry(0.3, 0.33, 1, 7).translate(0, 0.5, 0);
-    const bandGeo = new THREE.CylinderGeometry(0.335, 0.345, 1, 7).translate(0, 0.5, 0);
-    const capGeo = new THREE.CylinderGeometry(0.23, 0.23, 0.03, 7);
+    const R = spacing * 0.52;
+    const postGeo = stakes
+      ? new THREE.LatheGeometry([0, 0.2, 0.4, 0.6, 0.8, 0.86, 0.93, 1].map((y, k, a) => new THREE.Vector2(k === a.length - 1 ? 0.002 : y <= 0.86 ? R * (1 - 0.06 * y) : R * 0.95 * ((1 - y) / 0.14), y)), 12)
+      : new THREE.CylinderGeometry(R * 0.96, R, 1, 12).translate(0, 0.5, 0);
+    const bandGeo = new THREE.CylinderGeometry(R * 1.03, R * 1.05, 1, 12, 1, true).translate(0, 0.5, 0);
+    // Stakes wear a snow tip instead of an end-grain cap.
+    const capGeo = stakes
+      ? new THREE.ConeGeometry(R * 0.42, 0.075, 10).translate(0, -0.012 - 0.0375 + 0.002, 0)
+      : new THREE.CylinderGeometry(R * 0.94, R * 0.94, 0.03, 12);
     const postMat = barkPostMaterial();
     this.post = new THREE.InstancedMesh(postGeo, postMat, N);
     this.band = new THREE.InstancedMesh(bandGeo, bandMaterial(band), N);
-    this.cap = new THREE.InstancedMesh(capGeo, postMat.map ? [texMat('bark', { repeat: [2, 0.05] }), texMat('endgrain'), texMat('endgrain')] : lam(PAL.barkTop), N);
+    const capMat = stakes
+      ? texMat('snow', { fallback: 0xeef3fb })
+      : postMat.map ? [texMat('bark', { repeat: [2, 0.05] }), texMat('endgrain'), texMat('endgrain')] : lam(PAL.barkTop);
+    this.cap = new THREE.InstancedMesh(capGeo, capMat, N);
     this.group = new THREE.Group();
     for (const m of [this.post, this.band, this.cap]) {
       m.castShadow = true;
@@ -221,7 +233,12 @@ export class Fence {
     }
     // With the bark texture the instance colour only varies brightness; update() still darkens burnt posts,
     // which barkPostMaterial reads to switch to the charred texture.
-    this.barkColors = this.posts.map((p) => new THREE.Color(postMat.map ? 0xffffff : PAL.bark).offsetHSL(0, 0, (p.r1 - 0.5) * 0.06));
+    // Orange-camp stakes are pale sawn wood: a >1 instance colour brightens the bark without reading as burnt.
+    this.barkColors = this.posts.map((p) =>
+      stakes && postMat.map
+        ? new THREE.Color(1.95, 1.62, 1.32).multiplyScalar(1 + (p.r1 - 0.5) * 0.12)
+        : new THREE.Color(postMat.map ? 0xffffff : PAL.bark).offsetHSL(0, 0, (p.r1 - 0.5) * 0.06),
+    );
     this.state = null;
     this.update({});
   }
@@ -386,47 +403,49 @@ export function makeSurvivor({ color = PAL.parka, scale = 1, beard = false, legs
   const dark = lam(0x2b2b36);
   const legMat = lam(legs);
 
+  // Proportions from the reference (scale 1 is the chief): ~2 m tall, legs ~30 %, hood + head ~32 %,
+  // parka about a third of the height wide.
   const mkLeg = (x) => {
-    const g = G(x, 0.55, 0);
-    g.add(M(new THREE.CylinderGeometry(0.15, 0.14, 0.45, 6), legMat, 0, -0.225, 0));
-    g.add(M(new THREE.BoxGeometry(0.22, 0.16, 0.36), lam(0x3b2b2e), 0, -0.47, 0.05));
+    const g = G(x, 0.6, 0);
+    g.add(M(new THREE.CylinderGeometry(0.125, 0.115, 0.44, 8), legMat, 0, -0.22, 0));
+    g.add(M(new THREE.BoxGeometry(0.21, 0.15, 0.32), lam(0x3b2b2e), 0, -0.525, 0.05));
     body.add(g);
     return g;
   };
-  const legL = mkLeg(-0.17);
-  const legR = mkLeg(0.17);
+  const legL = mkLeg(-0.15);
+  const legR = mkLeg(0.15);
 
-  const torso = G(0, 0.5, 0);
+  const torso = G(0, 0.55, 0);
   body.add(torso);
-  torso.add(M(new THREE.CylinderGeometry(0.33, 0.5, 0.8, 8), coat, 0, 0.4, 0));
-  torso.add(M(new THREE.CylinderGeometry(0.53, 0.53, 0.13, 8), fur, 0, 0.04, 0));
-  torso.add(M(new THREE.BoxGeometry(0.12, 0.66, 0.06), fur, 0, 0.4, 0.42));
-  torso.add(M(new THREE.CylinderGeometry(0.43, 0.45, 0.08, 8), lam(0x3b2b2e), 0, 0.33, 0));
+  torso.add(M(new THREE.CylinderGeometry(0.33, 0.4, 0.8, 12), coat, 0, 0.4, 0));
+  torso.add(M(new THREE.CylinderGeometry(0.425, 0.425, 0.13, 12), fur, 0, 0.04, 0));
+  torso.add(M(new THREE.BoxGeometry(0.11, 0.66, 0.05), fur, 0, 0.42, 0.36));
+  torso.add(M(new THREE.CylinderGeometry(0.375, 0.385, 0.08, 12), lam(0x3b2b2e), 0, 0.33, 0));
 
   const mkArm = (x) => {
     const g = G(x, 0.7, 0);
-    g.add(M(new THREE.CylinderGeometry(0.13, 0.12, 0.5, 6), sleeve, 0, -0.25, 0));
-    g.add(M(new THREE.CylinderGeometry(0.155, 0.155, 0.1, 6), fur, 0, -0.47, 0));
-    g.add(M(new THREE.SphereGeometry(0.12, 6, 5), dark, 0, -0.58, 0));
+    g.add(M(new THREE.CylinderGeometry(0.125, 0.115, 0.48, 8), sleeve, 0, -0.24, 0));
+    g.add(M(new THREE.CylinderGeometry(0.145, 0.145, 0.1, 8), fur, 0, -0.45, 0));
+    g.add(M(new THREE.SphereGeometry(0.115, 8, 6), dark, 0, -0.56, 0));
     torso.add(g);
     return g;
   };
-  const armL = mkArm(-0.43);
-  const armR = mkArm(0.43);
+  const armL = mkArm(-0.42);
+  const armR = mkArm(0.42);
 
-  const head = G(0, 1.02, 0);
+  const head = G(0, 0.99, 0);
   torso.add(head);
-  head.add(M(new THREE.SphereGeometry(0.25, 8, 6), texMat(beard ? 'face_beard' : 'face', { fallback: PAL.skin }), 0, 0, 0.03));
-  head.add(M(new THREE.SphereGeometry(0.35, 8, 6), sleeve, 0, 0.04, -0.08));
-  const ring = M(new THREE.TorusGeometry(0.27, 0.085, 6, 12), fur, 0, 0.02, 0.1);
+  head.add(M(new THREE.SphereGeometry(0.24, 12, 9), texMat(beard ? 'face_beard' : 'face', { fallback: PAL.skin }), 0, 0, 0.03));
+  head.add(M(new THREE.SphereGeometry(0.34, 12, 9), sleeve, 0, 0.04, -0.08));
+  const ring = M(new THREE.TorusGeometry(0.26, 0.085, 8, 16), fur, 0, 0.02, 0.1);
   head.add(ring);
   if (beard) {
-    const b = M(new THREE.SphereGeometry(0.17, 6, 5), fur, 0, -0.13, 0.19);
+    const b = M(new THREE.SphereGeometry(0.165, 8, 6), fur, 0, -0.125, 0.18);
     b.scale.set(1.1, 0.8, 0.7);
     head.add(b);
   }
-  for (const x of [-0.09, 0.09]) {
-    const eye = M(new THREE.SphereGeometry(0.03, 5, 4), dark, x, 0.04, 0.265);
+  for (const x of [-0.086, 0.086]) {
+    const eye = M(new THREE.SphereGeometry(0.029, 6, 5), dark, x, 0.038, 0.255);
     eye.castShadow = false;
     head.add(eye);
   }
@@ -439,28 +458,29 @@ export function makeSurvivor({ color = PAL.parka, scale = 1, beard = false, legs
   armR.add(rifle);
 
   // Stack of planks carried on the back.
-  const stack = G(0, 0.2, -0.6);
+  const stack = G(0, 0.2, -0.5);
   stack.rotation.x = -0.12;
   torso.add(stack);
   const planks = [];
-  const plankGeo = new THREE.BoxGeometry(0.92, 0.17, 0.32);
+  const PLANK = 0.16;
+  const plankGeo = new THREE.BoxGeometry(0.66, 0.14, 0.26);
   const plankMat = lam(PAL.plank);
   const plankMat2 = lam(0x8f5636);
   for (let i = 0; i < 20; i++) {
-    const p = M(plankGeo, i % 2 ? plankMat : plankMat2, (hash(i * 3.1) - 0.5) * 0.1, 0.1 + i * 0.2, 0);
+    const p = M(plankGeo, i % 2 ? plankMat : plankMat2, (hash(i * 3.1) - 0.5) * 0.08, 0.08 + i * PLANK, 0);
     p.rotation.y = (hash(i * 7.7) - 0.5) * 0.12;
     p.visible = false;
     stack.add(p);
     planks.push(p);
   }
-  const rails = [-0.33, 0.33].map((x) => {
-    const r = M(new THREE.BoxGeometry(0.08, 1, 0.08), lam(PAL.woodDark), x, 0, 0.18);
+  const rails = [-0.25, 0.25].map((x) => {
+    const r = M(new THREE.BoxGeometry(0.07, 1, 0.07), lam(PAL.woodDark), x, 0, 0.15);
     r.visible = false;
     stack.add(r);
     return r;
   });
 
-  body.scale.set(1.3, 1.1, 1.3);
+  body.scale.set(1.06, 1.04, 1.06);
   root.scale.setScalar(scale);
   const parts = { body, torso, legL, legR, armL, armR, head, rifle, stack, planks, rails };
   root.userData = parts;
@@ -470,8 +490,8 @@ export function makeSurvivor({ color = PAL.parka, scale = 1, beard = false, legs
     planks.forEach((p, i) => (p.visible = i < k));
     rails.forEach((r) => {
       r.visible = k > 0;
-      r.scale.y = Math.max(0.01, k * 0.2);
-      r.position.y = k * 0.1;
+      r.scale.y = Math.max(0.01, k * PLANK);
+      r.position.y = k * PLANK * 0.5;
     });
   };
 
@@ -532,7 +552,9 @@ export function makeBear({ armored = false, scale = 0.8 } = {}) {
   const root = G();
   const inner = G();
   root.add(inner);
-  inner.scale.set(scale * 1.12, scale * 1.04, scale * 0.7);
+  // Reference: white bear length:height ~1.45 and about two thirds as wide as tall from the front;
+  // the armoured bear is longer and lower (w:h ~1.9 crouched).
+  inner.scale.set(scale * (armored ? 1.0 : 0.92), scale * 1.04, scale * (armored ? 0.82 : 0.72));
   let fur;
   const baked = tex(armored ? 'bear_scales' : 'bear_fur', armored ? [3, 2] : [2, 2]);
   if (baked) {
@@ -570,20 +592,34 @@ export function makeBear({ armored = false, scale = 0.8 } = {}) {
 
   const head = G(0, 0.62, 3.0);
   tilt.add(head);
-  const skull = M(new THREE.SphereGeometry(0.62, 10, 8), fur, 0, 0, 0.15);
-  skull.scale.set(1, 0.92, 1.1);
+  const skull = M(new THREE.SphereGeometry(0.54, 14, 10), fur, 0, 0, 0.1);
+  skull.scale.set(0.95, 0.9, 1.15);
   head.add(skull);
-  const snout = M(new THREE.CylinderGeometry(0.24, 0.36, 0.65, 8), fur, 0, -0.12, 0.85);
+  const snout = M(new THREE.CylinderGeometry(0.21, 0.34, 0.68, 10), fur, 0, -0.14, 0.8);
   snout.rotation.x = Math.PI / 2;
   head.add(snout);
-  head.add(M(new THREE.SphereGeometry(0.12, 6, 5), dark, 0, -0.08, 1.2));
-  for (const x of [-0.4, 0.4]) {
-    head.add(M(new THREE.SphereGeometry(0.15, 6, 5), fur, x, 0.5, 0));
-    const eye = M(new THREE.SphereGeometry(0.055, 5, 4), dark, x * 0.62, 0.16, 0.66);
+  head.add(M(new THREE.SphereGeometry(0.11, 8, 6), dark, 0, -0.1, 1.15));
+  for (const x of [-0.36, 0.36]) {
+    head.add(M(new THREE.SphereGeometry(0.12, 8, 6), fur, x, 0.42, -0.02));
+    const eye = M(new THREE.SphereGeometry(0.05, 6, 5), dark, x * 0.6, 0.14, 0.58);
     eye.castShadow = false;
     head.add(eye);
   }
-  const jaw = M(new THREE.BoxGeometry(0.36, 0.1, 0.5), lam(0x7a2a2a), 0, -0.36, 0.85);
+  if (armored) {
+    // Spine ridge sitting on the torso / rump / hump surfaces.
+    const top = (z) => Math.max(
+      0.42 + 1.02 * Math.sqrt(Math.max(0, 1 - ((z - 1.2) / 1.95) ** 2)),
+      0.42 + Math.sqrt(Math.max(0, 0.95 ** 2 - z * z)),
+      0.78 + Math.sqrt(Math.max(0, 0.88 ** 2 - (z - 2.0) ** 2)),
+    );
+    for (let i = 0; i < 7; i++) {
+      const z = -0.7 + i * 0.36;
+      const spike = M(new THREE.ConeGeometry(0.15, 0.34, 6), fur, 0, top(z) + 0.08, z);
+      spike.rotation.x = -0.5;
+      tilt.add(spike);
+    }
+  }
+  const jaw = M(new THREE.BoxGeometry(0.32, 0.1, 0.55), lam(0x7a2a2a), 0, -0.36, 0.88);
   jaw.visible = false;
   head.add(jaw);
 
@@ -684,33 +720,36 @@ export function makeFirePit() {
 
 export function makeFurnace() {
   const g = G();
+  // Reference T1: a stave bucket that flares towards its molten mouth (height ~1.2x its top
+  // diameter) standing in a low octagonal stone ring with a few raking struts.
   const stone = texMat('stones', { repeat: [4, 1], fallback: 0x6f6068 });
-  g.add(M(new THREE.CylinderGeometry(1.45, 1.75, 0.6, 10), stone, 0, 0.3, 0));
+  g.add(M(new THREE.CylinderGeometry(1.3, 1.5, 0.55, 8), stone, 0, 0.275, 0));
   const glowMat = basic(0xff8a22);
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2 + 0.3;
-    const slot = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.12), glowMat);
-    slot.position.set(Math.cos(a) * 1.6, 0.3, Math.sin(a) * 1.6);
+    const slot = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.26, 0.12), glowMat);
+    slot.position.set(Math.cos(a) * 1.4, 0.28, Math.sin(a) * 1.4);
     slot.rotation.y = -a + Math.PI / 2;
     g.add(slot);
-    const strut = M(new THREE.BoxGeometry(0.2, 1.7, 0.2), lam(0x4a3a3e), Math.cos(a + 0.5) * 1.4, 0.8, Math.sin(a + 0.5) * 1.4);
-    strut.rotation.set(Math.sin(a + 0.5) * 0.5, 0, -Math.cos(a + 0.5) * 0.5);
+    const strut = M(new THREE.BoxGeometry(0.18, 1.3, 0.18), lam(0x4a3a3e), Math.cos(a + 0.5) * 1.3, 0.62, Math.sin(a + 0.5) * 1.3);
+    strut.rotation.set(Math.sin(a + 0.5) * 0.55, 0, -Math.cos(a + 0.5) * 0.55);
     g.add(strut);
   }
   const barrel = G(0, 0.5, 0);
   g.add(barrel);
   const metal = texMat('metal', { fallback: PAL.metal });
-  barrel.add(M(new THREE.CylinderGeometry(0.92, 1.12, 2.9, 10), metal, 0, 1.45, 0));
-  barrel.add(M(new THREE.CylinderGeometry(1.0, 1.0, 0.2, 10), lam(0x6a6b76), 0, 2.84, 0));
-  barrel.add(M(new THREE.CylinderGeometry(1.1, 1.1, 0.16, 10), lam(0x3c3d46), 0, 0.9, 0));
+  const BH = 2.3;
+  barrel.add(M(new THREE.CylinderGeometry(1.0, 0.84, BH, 12), metal, 0, BH / 2, 0));
+  barrel.add(M(new THREE.CylinderGeometry(1.07, 1.07, 0.2, 12), lam(0x6a6b76), 0, BH - 0.06, 0));
+  barrel.add(M(new THREE.CylinderGeometry(0.93, 0.93, 0.14, 12), lam(0x3c3d46), 0, 0.75, 0));
   const moltenMap = tex('molten');
-  const melt = new THREE.Mesh(new THREE.CircleGeometry(0.86, 16), moltenMap ? basic(0xffffff, { map: moltenMap }) : basic(0xffd23a));
+  const melt = new THREE.Mesh(new THREE.CircleGeometry(0.94, 16), moltenMap ? basic(0xffffff, { map: moltenMap }) : basic(0xffd23a));
   melt.rotation.x = -Math.PI / 2;
-  melt.position.y = 2.96;
+  melt.position.y = BH + 0.06;
   barrel.add(melt);
-  const melt2 = new THREE.Mesh(new THREE.CircleGeometry(0.55, 12), basic(0xfff3a8));
+  const melt2 = new THREE.Mesh(new THREE.CircleGeometry(0.6, 12), basic(0xfff3a8));
   melt2.rotation.x = -Math.PI / 2;
-  melt2.position.y = 2.97;
+  melt2.position.y = BH + 0.07;
   barrel.add(melt2);
   g.userData = { barrel, melt, melt2, glowMat };
   return g;
@@ -813,18 +852,35 @@ export function makeCabin({ style = 'blue', w = 4.4, d = 3.4, h = 1.6, roof } = 
   const wallColor = style === 'blue' ? 0x4a3440 : 0x6b4a3a;
   const wall = texMat('logwall', { color: style === 'blue' ? 0xffffff : 0xc8a49a, fallback: wallColor });
   g.add(M(new THREE.BoxGeometry(w, h, d), wall, 0, h / 2, 0));
-  const rise = 1.25;
-  const slope = Math.hypot(d / 2 + 0.35, rise);
-  const ang = Math.atan2(rise, d / 2 + 0.35);
+  g.add(M(new THREE.BoxGeometry(w + 0.14, 0.32, d + 0.14), texMat('stones', { repeat: [3, 0.4], fallback: 0x6c6470 }), 0, 0.16, 0));
+  // Reference cabins: ~45 degree roof about as tall as the walls, deep eaves, riveted metal trim on every edge.
+  const rise = d * 0.42;
+  const eave = 0.45;
+  const run = d / 2 + eave;
+  const slope = Math.hypot(run, rise * (run / (d / 2)));
+  const ang = Math.atan2(rise, d / 2);
   const roofMat = new THREE.MeshLambertMaterial({ color: 0xffffff, map: roofMap || (style === 'blue' ? roofBlueTex : roofGoldTex) });
   if (roofMap) {
     roofMat.normalMap = tex(`${roofName}_n`);
     roofMat.normalScale.set(0.6, 0.6);
   }
+  const trim = texMat('metal', { color: 0x7c8fc0, repeat: [3, 0.2], fallback: 0x3f4c6c });
+  const RW = w + 0.8;
+  const y0 = h + rise - (rise / (d / 2)) * run;
   for (const s of [-1, 1]) {
-    const r = M(new THREE.BoxGeometry(w + 0.7, 0.16, slope), roofMat, 0, h + rise / 2, (s * (d / 2 + 0.35)) / 2);
+    const cz = (s * run) / 2;
+    const cy = (h + rise + y0) / 2;
+    const r = M(new THREE.BoxGeometry(RW, 0.18, slope), roofMat, 0, cy, cz);
     r.rotation.x = s * ang;
     g.add(r);
+    const e = M(new THREE.BoxGeometry(RW + 0.06, 0.24, 0.24), trim, 0, y0 + 0.02, s * run);
+    e.rotation.x = s * ang;
+    g.add(e);
+    for (const sx of [-1, 1]) {
+      const k = M(new THREE.BoxGeometry(0.22, 0.24, slope + 0.1), trim, (sx * RW) / 2, cy + 0.03, cz);
+      k.rotation.x = s * ang;
+      g.add(k);
+    }
   }
   // gable ends
   const shape = new THREE.Shape();
@@ -839,64 +895,82 @@ export function makeCabin({ style = 'blue', w = 4.4, d = 3.4, h = 1.6, roof } = 
     gm.castShadow = true;
     g.add(gm);
   }
-  g.add(M(new THREE.BoxGeometry(w + 0.8, 0.2, 0.3), lam(style === 'blue' ? 0xdcecff : 0xb87a2c), 0, h + rise + 0.03, 0));
+  const ridge = M(new THREE.BoxGeometry(RW + 0.06, 0.26, 0.34), trim, 0, h + rise + 0.1, 0);
+  g.add(ridge);
   const winMat = basic(0xffd36a, { map: tex('window') });
   const wins = [
-    [-w * 0.25, h * 0.55, d / 2 + 0.02, 0],
-    [w * 0.25, h * 0.55, d / 2 + 0.02, 0],
-    [w / 2 + 0.02, h * 0.55, 0, Math.PI / 2],
+    [-w * 0.26, h * 0.56, d / 2 + 0.02, 0],
+    [w * 0.26, h * 0.56, d / 2 + 0.02, 0],
+    [w / 2 + 0.02, h * 0.56, 0, Math.PI / 2],
   ];
   for (const [x, y, z, ry] of wins) {
-    const wn = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6), winMat);
+    const wn = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.6), winMat);
     wn.position.set(x, y, z);
     wn.rotation.y = ry;
     g.add(wn);
   }
-  g.add(M(new THREE.BoxGeometry(0.7, 1.0, 0.08), lam(0x3a2622), 0, 0.5, d / 2 + 0.03));
-  g.userData = { roofMat, winMat };
+  g.add(M(new THREE.BoxGeometry(0.7, 1.05, 0.08), lam(0x3a2622), 0, 0.53, d / 2 + 0.03));
+  g.userData = { roofMat, winMat, ridge: h + rise + 0.23 };
   return g;
 }
 
+/**
+ * Log watchtower: four splayed log legs with X-bracing carrying a log-crib cabin (courses of round logs
+ * crossing at the corners), a plank deck and the ballista. Level 2 stacks a second crib.
+ */
 export function makeTower() {
   const g = G();
   const wood = texMat('planks', { fallback: 0x9a5c3e });
-  const dk = texMat('planks', { color: 0xb8a8b0, fallback: 0x6e3e2c });
+  const log = texMat('bark', { color: 0xcfe0ff, repeat: [1, 2], fallback: 0x4a3240 });
+  const dk = log;
   const H = 4.6;
   const B = 0.8;
-  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-    g.add(M(new THREE.BoxGeometry(0.22, H, 0.22), dk, sx * B, H / 2, sz * B));
-  }
-  const brace = (x, z, ry, y0) => {
-    for (const s of [-1, 1]) {
-      const b = M(new THREE.BoxGeometry(2.3, 0.13, 0.1), wood, x, y0, z);
-      b.rotation.set(0, ry, s * 0.78);
-      g.add(b);
-    }
+  const LR = 0.13;
+  const logBetween = (parent, a, b, r = LR) => {
+    const d = new THREE.Vector3().subVectors(b, a);
+    const m = M(new THREE.CylinderGeometry(r, r, d.length(), 8), log, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+    parent.add(m);
+    return m;
   };
-  for (const y0 of [0.85, 2.3, 3.75]) {
-    brace(0, B, 0, y0);
-    brace(0, -B, 0, y0);
-    brace(B, 0, Math.PI / 2, y0);
-    brace(-B, 0, Math.PI / 2, y0);
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  const top = H - 1.35;
+  for (const [sx, sz] of corners) logBetween(g, V(sx * (B + 0.3), 0, sz * (B + 0.3)), V(sx * B, top + 0.1, sz * B), 0.14);
+  // X braces on each face, two storeys
+  const legAt = (sx, sz, y) => {
+    const k = y / (top + 0.1);
+    return V(sx * (B + 0.3 * (1 - k)), y, sz * (B + 0.3 * (1 - k)));
+  };
+  for (let f = 0; f < 4; f++) {
+    const [ax, az] = corners[f];
+    const [bx, bz] = corners[(f + 1) % 4];
+    for (const [y0, y1] of [[0.25, 1.65], [1.65, top]]) {
+      logBetween(g, legAt(ax, az, y0), legAt(bx, bz, y1), 0.07);
+      logBetween(g, legAt(bx, bz, y0), legAt(ax, az, y1), 0.07);
+    }
+    logBetween(g, legAt(ax, az, 1.65), legAt(bx, bz, 1.65), 0.08);
   }
-  for (const y of [1.55, 3.05, H]) {
-    g.add(M(new THREE.BoxGeometry(1.95, 0.16, 1.95), wood, 0, y, 0));
-  }
-  g.add(M(new THREE.BoxGeometry(2.3, 0.2, 2.3), dk, 0, H + 0.15, 0));
+  g.add(M(new THREE.BoxGeometry(2.0, 0.14, 2.0), wood, 0, top, 0));
+  // log crib: alternating courses, ends overhanging the corners
+  const crib = (parent, y0, courses, half, len) => {
+    for (let c = 0; c < courses; c++) {
+      const y = y0 + LR + c * LR * 1.7;
+      for (const s of [-1, 1]) {
+        const alongX = c % 2 === 0;
+        const m = M(new THREE.CylinderGeometry(LR, LR, len, 8), log, alongX ? 0 : s * half, y, alongX ? s * half : 0);
+        m.rotation.set(alongX ? 0 : Math.PI / 2, 0, alongX ? Math.PI / 2 : 0);
+        parent.add(m);
+      }
+    }
+    return y0 + LR * 2 + (courses - 1) * LR * 1.7;
+  };
+  crib(g, top + 0.07, 6, B + 0.05, 2 * B + 0.65);
+  g.add(M(new THREE.BoxGeometry(2.3, 0.2, 2.3), wood, 0, H + 0.15, 0));
   // second tier, shown after the upgrade
   const tier = G(0, H + 0.25, 0);
-  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-    tier.add(M(new THREE.BoxGeometry(0.2, 0.9, 0.2), dk, sx * 0.95, 0.45, sz * 0.95));
-  }
+  crib(tier, 0, 4, B + 0.15, 2 * B + 0.85);
   tier.add(M(new THREE.BoxGeometry(2.6, 0.22, 2.6), wood, 0, 0.95, 0));
-  for (const s of [-1, 1]) {
-    const b = M(new THREE.BoxGeometry(2.1, 0.12, 0.1), wood, 0, 0.45, s * 0.95);
-    b.rotation.z = 0.4 * s;
-    tier.add(b);
-    const b2 = M(new THREE.BoxGeometry(0.1, 0.12, 2.1), wood, s * 0.95, 0.45, 0);
-    b2.rotation.x = 0.4 * s;
-    tier.add(b2);
-  }
   g.add(tier);
   // ballista on top
   const gun = G(0, H + 0.45, 0);
@@ -1000,30 +1074,80 @@ export function makeTrees(spots) {
 /** Stone-and-timber town wall with towers, for the final reveal. */
 export function makeTownWall(R) {
   const g = G();
+  // Reference: octagonal curtain wall, blue banner panels below a dark stone parapet with merlons,
+  // square crenellated towers on the corners and a twin-turret gatehouse on the north side.
   const stone = texMat('wall_banner', { fallback: 0x7f97c4 });
   const stoneDk = texMat('stone_blocks', { fallback: 0x62799f });
   const trim = texMat('stone_blocks', { color: 0xdfe6f4, repeat: [2, 0.3], fallback: 0xa9c3ea });
-  const segs = 22;
-  for (let i = 0; i < segs; i++) {
-    const a0 = (i / segs) * Math.PI * 2;
-    const a1 = ((i + 1) / segs) * Math.PI * 2;
-    const am = (a0 + a1) / 2;
-    const len = 2 * R * Math.sin(Math.PI / segs);
-    const wall = M(new THREE.BoxGeometry(len, 2.3, 0.9), stone, Math.cos(am) * R * Math.cos(Math.PI / segs), 1.15, Math.sin(am) * R * Math.cos(Math.PI / segs));
-    wall.rotation.y = -am + Math.PI / 2;
+  const sides = 8;
+  const WH = 2.5;
+  const PH = 0.8;
+  const merlons = [];
+  const addMerlons = (cx, cz, ry, len, y, depth) => {
+    const n = Math.max(2, Math.round(len / 1.7));
+    for (let k = 0; k < n; k++) {
+      const u = (k + 0.5) / n - 0.5;
+      merlons.push([cx + Math.cos(ry) * u * len, y, cz - Math.sin(ry) * u * len, ry, depth]);
+    }
+  };
+  const corner = (i) => {
+    const a = -Math.PI / 2 + ((i + 0.5) / sides) * Math.PI * 2;
+    return [Math.cos(a) * R, Math.sin(a) * R];
+  };
+  for (let i = 0; i < sides; i++) {
+    const [x0, z0] = corner(i - 1);
+    const [x1, z1] = corner(i);
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    const cx = (x0 + x1) / 2;
+    const cz = (z0 + z1) / 2;
+    const ry = -Math.atan2(z1 - z0, x1 - x0);
+    const north = i === 0;
+    const wall = M(new THREE.BoxGeometry(len, WH, 1.0), stone, cx, WH / 2, cz);
+    wall.rotation.y = ry;
     g.add(wall);
-    const cap = M(new THREE.BoxGeometry(len, 0.35, 1.1), trim, wall.position.x, 2.45, wall.position.z);
-    cap.rotation.y = wall.rotation.y;
+    const para = M(new THREE.BoxGeometry(len, PH, 1.15), stoneDk, cx, WH + PH / 2, cz);
+    para.rotation.y = ry;
+    g.add(para);
+    const cap = M(new THREE.BoxGeometry(len, 0.12, 1.25), trim, cx, WH + PH + 0.06, cz);
+    cap.rotation.y = ry;
     g.add(cap);
-    const north = Math.abs(angDiff(a0, -Math.PI / 2)) < 0.35;
-    const big = north || i % 2 === 0;
-    const th = north ? 5.6 : big ? 3.8 : 3.0;
-    const tr = north ? 1.5 : big ? 1.0 : 0.75;
-    const t = M(new THREE.CylinderGeometry(tr * 0.9, tr, th, 8), stoneDk, Math.cos(a0) * R, th / 2, Math.sin(a0) * R);
+    addMerlons(cx + Math.sin(ry) * 0.45, cz + Math.cos(ry) * 0.45, ry, len, WH + PH + 0.12, 0.35);
+    addMerlons(cx - Math.sin(ry) * 0.45, cz - Math.cos(ry) * 0.45, ry, len, WH + PH + 0.12, 0.35);
+    // corner tower
+    const TS = 2.6;
+    const TH = 5.2;
+    const t = M(new THREE.BoxGeometry(TS, TH, TS), stoneDk, x1, TH / 2, z1);
+    t.rotation.y = ry;
     g.add(t);
-    g.add(M(new THREE.CylinderGeometry(tr * 1.08, tr * 0.95, 0.5, 8), trim, t.position.x, th + 0.2, t.position.z));
-    if (north) g.add(M(new THREE.ConeGeometry(tr * 0.9, 1.4, 8), lam(0x33405e), t.position.x, th + 1.1, t.position.z));
+    g.add(M(new THREE.BoxGeometry(TS + 0.3, 0.14, TS + 0.3), trim, x1, TH + 0.07, z1).rotateY(ry));
+    for (const s of [-1, 1]) {
+      addMerlons(x1 + Math.sin(ry) * s * (TS / 2), z1 + Math.cos(ry) * s * (TS / 2), ry, TS, TH + 0.14, 0.4);
+      addMerlons(x1 + Math.cos(ry) * s * (TS / 2), z1 - Math.sin(ry) * s * (TS / 2), ry + Math.PI / 2, TS, TH + 0.14, 0.4);
+    }
+    if (north) {
+      const gh = M(new THREE.BoxGeometry(len * 0.6, 4.6, 3.2), stoneDk, cx, 2.3, cz);
+      gh.rotation.y = ry;
+      g.add(gh);
+      addMerlons(cx + Math.sin(ry) * 1.45, cz + Math.cos(ry) * 1.45, ry, len * 0.6, 4.6, 0.45);
+      for (const s of [-1, 1]) {
+        const tx = cx + Math.cos(ry) * s * len * 0.2;
+        const tz = cz - Math.sin(ry) * s * len * 0.2;
+        g.add(M(new THREE.CylinderGeometry(1.45, 1.6, 6.6, 12), stoneDk, tx, 3.3, tz));
+        g.add(M(new THREE.CylinderGeometry(1.75, 1.6, 0.4, 12), trim, tx, 6.8, tz));
+        g.add(M(new THREE.SphereGeometry(1.2, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), lam(0x3a405a), tx, 7.0, tz));
+      }
+    }
   }
+  const box = new THREE.BoxGeometry(0.6, 0.42, 1).translate(0, 0.21, 0);
+  const mer = new THREE.InstancedMesh(box, stoneDk, merlons.length);
+  merlons.forEach(([x, y, z, ry, dep], k) => {
+    _q.setFromEuler(_e.set(0, ry, 0));
+    _m4.compose(_v.set(x, y, z), _q, _s.set(1, 1, dep));
+    mer.setMatrixAt(k, _m4);
+  });
+  mer.castShadow = true;
+  mer.receiveShadow = true;
+  g.add(mer);
   return g;
 }
 
