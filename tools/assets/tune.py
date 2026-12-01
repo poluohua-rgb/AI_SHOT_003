@@ -27,6 +27,8 @@ LIMITS = {'gain': (0.25, 6.0), 'contrast': (0.25, 2.5), 'chroma': (0.6, 1.6), 't
 
 # Near-white albedos only clip under more gain; their brightness comes from the material's emissive lift.
 GAIN_MAX = {'bear_fur': 1.2, 'snow': 1.2}
+# Character textures keep at least this much fine detail when --detail fits the spectrum.
+DETAIL_MIN = {k: 0.6 for k in ('bear_fur', 'bear_scales', 'parka_chief', 'parka_chief_sleeve')}
 
 
 def lin(hexc):
@@ -42,7 +44,11 @@ args = ap.parse_args()
 score = json.load(open(os.path.join(args.run, 'score.json')))['materials']
 path = os.path.join(HERE, 'tune.json')
 tune = json.load(open(path)) if os.path.exists(path) else {}
+# roof_blue's window mixes roof and snow patches, and per-channel gain oscillates on it; it stays as fitted on v2.
+FROZEN = {'roof_blue'}
 for region, names in TEXTURES.items():
+    if region in FROZEN:
+        continue
     r = score.get(region)
     if not r or r.get('missing'):
         continue
@@ -64,7 +70,7 @@ for region, names in TEXTURES.items():
         if ref_b and our_b:
             hi += [10 * (o - f) for f, o in list(zip(ref_b, our_b))[-2:] if f is not None and o is not None]
     if hi and args.detail:
-        detail = float(np.clip(detail * 10 ** (-np.mean(hi) / 20 * args.rate), *LIMITS['detail']))
+        detail = float(np.clip(detail * 10 ** (-np.mean(hi) / 20 * args.rate), DETAIL_MIN.get(names[0], LIMITS['detail'][0]), LIMITS['detail'][1]))
     entry = {'gain': [round(float(g), 4) for g in gain], 'contrast': round(contrast, 4), 'chroma': chroma, 'tone': tone, 'detail': round(detail, 4)}
     for n in names:
         tune[n] = entry
