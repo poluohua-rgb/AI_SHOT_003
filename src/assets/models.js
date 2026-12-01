@@ -777,7 +777,7 @@ export function makeFurnace() {
   // openings between the stones, with log ends silhouetted in it.
   // Deep orange rather than full-brightness: tone mapping and bloom wash bright glow colours to cream.
   const glowMat = basic(0xe0500c, { fog: false, side: THREE.DoubleSide });
-  const coreMat = basic(0xff9a28, { fog: false });
+  const coreMat = basic(0xffb040, { fog: false });
   // no solid course: a glowing chamber floor and wall sit inside the stone ring and show through its gaps
   const chamber = new THREE.Mesh(new THREE.CylinderGeometry(1.34 * S, 1.34 * S, 0.06, 16), glowMat);
   chamber.position.y = 0.03;
@@ -794,21 +794,27 @@ export function makeFurnace() {
     log.rotation.set(Math.PI / 2, 0, (i / 4) * Math.PI + 0.2);
     g.add(log);
   }
-  // upright arched stones, narrow enough to leave the gaps open
+  // Reference f0880: seven tall box-arch stones with firelit tops stand around the chamber, the wide
+  // arches between them open onto the glow.
   const N = 7;
-  const strutGeo = new THREE.SphereGeometry(0.5, 10, 7);
+  const capStone = texMat('stones', { repeat: [1, 1], color: 0xffd49a, emissive: 0x8a4a14, fallback: 0x9a8070, shared: false });
+  const slabGeo = new THREE.BoxGeometry(0.9 * S, 0.55, 0.4 * S).translate(0, 0.275, 0);
+  const capGeo = new THREE.CylinderGeometry(0.45 * S, 0.45 * S, 0.4 * S, 10, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI / 2);
   for (let i = 0; i < N; i++) {
     const a = (i / N) * Math.PI * 2 + 0.2;
-    const st = M(strutGeo, stone, Math.cos(a) * 1.4 * S, 0.36, Math.sin(a) * 1.4 * S);
-    st.scale.set(0.72 * S, 0.84, 0.55 * S);
+    const st = G(Math.cos(a) * 1.4 * S, 0, Math.sin(a) * 1.4 * S);
     st.rotation.y = -a + Math.PI / 2;
+    const slab = M(slabGeo, stone, 0, 0, 0);
+    const cap = M(capGeo, capStone, 0, 0.55, 0);
+    cap.scale.y = 0.6;
+    st.add(slab, cap);
     g.add(st);
-    hearth.push(st);
+    hearth.push(slab, cap);
   }
   // Glow follows the furnace's existing heat state: the director hides the molten mouth when a furnace is
   // smashed or cold, and the chamber and the firelight on the stones go out with it.
   const lit = new THREE.Color(0xe0500c);
-  const litCore = new THREE.Color(0xff9a28);
+  const litCore = new THREE.Color(0xffb040);
   const cold = new THREE.Color(0x2a1c20);
   const barrel = G(0, 0.5, 0);
   barrel.scale.setScalar(S);
@@ -862,6 +868,7 @@ export function makeFurnace() {
     glowMat.color.copy(hot ? lit : cold);
     coreMat.color.copy(hot ? litCore : cold);
     if (stone.emissive) stone.emissive.setHex(hot ? 0x5a3004 : 0x000000);
+    if (capStone.emissive) capStone.emissive.setHex(hot ? 0x8a4a14 : 0x000000);
   };
   for (const m of [chamber, wall, core, ...hearth]) m.onBeforeRender = heat;
   g.userData = { barrel, melt, melt2, glowMat };
