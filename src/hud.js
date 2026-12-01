@@ -232,10 +232,11 @@ export class Hud {
 
     for (const L of this.letters) {
       if (L.row === 0) {
-        const t0 = 33.86 + TOP_ORDER[L.idx] * 0.03;
-        const u = ramp(t, t0, t0 + 0.12);
+        const t0 = 33.93 + TOP_ORDER[L.idx] * 0.028;
+        const u = ramp(t, t0, t0 + 0.16);
+        const e = backOut(u);
         L.el.style.opacity = u > 0 ? 1 : 0;
-        L.el.style.transform = `scale(${lerp(0.55, 1, backOut(u)).toFixed(3)})`;
+        L.el.style.transform = `translateY(${((-90 * (1 - e))).toFixed(1)}px) scale(${lerp(2.6, 1, e).toFixed(3)})`;
         L.el.style.filter = '';
       } else {
         const t0 = 34.02 + ((L.idx * 5) % 8) * 0.014;
@@ -257,7 +258,7 @@ export class Hud {
     this.typed.style.width = `${Math.round(22 + Math.ceil(typed * 17) * (190 / 17))}px`;
     this.typed.style.opacity = typed > 0 ? 1 : 0;
     [[this.b1, 34.69], [this.b2, 34.77]].forEach(([el, t0]) => {
-      const y = kf(t, [[t0, -62], [t0 + 0.1, 4], [t0 + 0.17, 0]], linear);
+      const y = kf(t, [[t0, -28], [t0 + 0.08, 1], [t0 + 0.14, 0]], linear);
       el.style.transform = `translateY(${y.toFixed(1)}px)`;
       el.style.opacity = ramp(t, t0, t0 + 0.04);
     });

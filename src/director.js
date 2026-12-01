@@ -293,6 +293,7 @@ export class Director {
       : easeName === 'in15' ? Math.pow(raw, 1.35)
       : easeName === 'out2' ? 1 - (1 - raw) * (1 - raw)
       : easeName === 'soft' ? (1 - (1 - raw) * (1 - raw)) * 0.4 + smooth(raw) * 0.6
+      : easeName === 'town' ? raw * 0.55 + smooth(raw) * 0.45
       : easeName === 'out' ? easeOut(raw)
       : smooth(raw);
     const p = [0, 1, 2, 3, 4, 5].map((k) => lerp(a[k], b[k], shaped));
@@ -420,7 +421,7 @@ export class Director {
         for (let i = 0; i < 22; i++) {
           const a = hash(i * 2.7 + 5) * Math.PI * 2;
           const r = 3 + hash(i * 6.1) * 6.5;
-          glow.add(Math.cos(a) * r, 1.4, Math.sin(a) * r - 0.5, 0.5, 0xdff2ff, frostB * 0.9, 3.2 + hash(i) * 2);
+          glow.add(Math.cos(a) * r, 0.7, Math.sin(a) * r - 0.5, 1.4, 0xdadce7, frostB * 0.55, 0.7);
         }
       }
     }
@@ -462,15 +463,6 @@ export class Director {
     this.lightRedFence.intensity = redOn && t < 5.8 ? 7 * redFlick : 0;
     this.rack.visible = redOn;
     this.rack.userData.logs.forEach((l, i) => (l.visible = t < 7.9 + i * 0.15));
-    if (t >= 4 && t <= 4.1333) {
-      const u = ramp(t, 4, 4.1333);
-      const from = mainPath.at(t);
-      const ax = lerp(from.x, RF[0] + 3.2, u);
-      const ay = lerp(1.7, 1.15, u) + Math.sin(u * Math.PI) * 1.6;
-      const az = lerp(from.z, RF[1] + 1.4, u);
-      glow.line([from.x, 1.7, from.z], [ax, ay, az], 14, 0.28, 0xfff5d0, 0.95, 0.35);
-      puff.line([from.x, 1.6, from.z], [ax, ay, az], 8, 0.42, 0xff7a28, 0.8, 0.5);
-    }
     if (fireR > 0 && t < 5.3) this.fenceFire(this.redFence, fireR, vanR, t);
 
     /* ------------------------------------------------ orange camp ----- */
@@ -644,18 +636,16 @@ export class Director {
     }
 
     // flare that sets the neighbour's fence alight
-    if (t > 3.4 && t < 4.3) {
-      const from = [ms.x - 0.6, 2.2, ms.z - 0.6];
+    if (t >= 4 && t <= 4.16) {
+      const from = [ms.x - 0.4, 1.8, ms.z - 0.3];
       const hit = this.redFence.pointAt(1.05);
-      const to = [hit[0], 0.9, hit[1]];
-      if (t < 3.96) glow.add(from[0], from[1], from[2], 0.9 + 0.5 * Math.sin(osc * 40), 0xffd070, 0.9 * ramp(t, 3.4, 3.55));
-      const u = ramp(t, 3.92, 4.18);
-      if (u > 0) {
-        const head = from.map((v, k) => lerp(v, to[k], u));
-        const tail = from.map((v, k) => lerp(v, to[k], Math.max(0, u - 0.6)));
-        glow.line(tail, head, 14, 0.5, 0xffb070, (1 - ramp(t, 4.15, 4.3)) * 0.9, 0.7);
-        glow.add(head[0], head[1], head[2], 1.6, 0xfff0c0, 1 - ramp(t, 4.15, 4.3));
-      }
+      const to = [hit[0], 1.05, hit[1]];
+      const u = ramp(t, 4, 4.1333);
+      const head = from.map((v, k) => lerp(v, to[k], u));
+      const tail = from.map((v, k) => lerp(v, to[k], Math.max(0, u - 0.45)));
+      glow.line(tail, head, 16, 0.42, 0xfff5d0, 0.95, 0.35);
+      puff.line(tail, head, 8, 0.36, 0xff7a28, 0.8, 0.4);
+      if (u > 0.92) glow.add(to[0], to[1], to[2], 2.2, 0xfff5d0, 1 - ramp(t, 4.1333, 4.16));
     }
     // tower bolts
     const towerTop = [T[0], 5.0, T[1]];
@@ -674,10 +664,11 @@ export class Director {
       bolt(27.55, [B2[0], 1.6, B2[1]], 1.5);
       for (const tb of [28.05, 28.3, 28.52, 28.72]) bolt(tb, [b2.x, 1.4, b2.z], 1.1);
     }
-    if (t >= 21 && t < 21.35) {
-      const fade = 1 - ramp(t, 21.12, 21.35);
-      puff.line([b2.x - 16, 2, b2.z + 1.8], [b2.x - 0.5, 1.8, b2.z], 30, 0.9, 0xff5066, fade * 0.8, 0.5);
-      glow.add(b2.x, 1.8, b2.z, 3.4, 0xffd0c0, fade);
+    if (t >= 20.83 && t < 21.12) {
+      const fade = 1 - ramp(t, 21.02, 21.12);
+      glow.line([b2.x - 16, 2.2, b2.z + 1.8], [b2.x - 0.5, 1.8, b2.z], 22, 0.55, 0xfff6d0, fade, 0.25);
+      puff.line([b2.x - 16, 2, b2.z + 1.8], [b2.x - 0.5, 1.6, b2.z], 16, 0.7, 0xff7430, fade * 0.85, 0.35);
+      glow.add(b2.x, 1.8, b2.z, 4.2, 0xfff6d0, fade);
     }
 
     /* ------------------------------------------------ debris ---------- */
@@ -690,11 +681,13 @@ export class Director {
       if (!ch.userData.baseScale) ch.userData.baseScale = ch.scale.clone();
       const show = i === 0 ? wallOn : i === 1 ? domeOn : cabinsOn;
       const k = i === 0 ? smooth(ramp(t, 31.2, 31.45)) : i === 1 ? smooth(ramp(t, 30.7333, 31.15)) : smooth(ramp(t, 30.8667, 31.12));
-      ch.visible = show;
+      ch.visible = show && k > 0.02;
       const s = ch.userData.baseScale;
-      ch.scale.set(s.x * k, s.y * k, s.z * k);
+      const kk = Math.max(0.04, k);
+      ch.scale.set(s.x * kk, s.y * kk, s.z * kk);
     });
-    this.lightTown.intensity = townOn ? 40 : 0;
+    const townGround = t >= 30.9 && !endCard;
+    this.lightTown.intensity = townGround ? 40 : 0;
     this.lightTown.decay = 1;
     if (wallOn) {
       for (let i = 0; i < 8; i++) {
@@ -707,27 +700,27 @@ export class Director {
         glow.add(Math.cos(b) * 20.8, 1.8, Math.sin(b) * 20.8, 1.5, 0xffd090, 0.65);
       }
     }
-    this.patchTown.visible = townOn;
+    this.patchTown.visible = townGround;
     this.patchTown.scale.setScalar(20.5);
-    this.glowTown.visible = townOn;
+    this.glowTown.visible = townGround;
     this.glowTown.scale.setScalar(13);
     this.glowTown.material.opacity = 0.5;
     this.trees.visible = !endCard;
     if (townOn) {
-      const k = ramp(t, 31.02, 32.2);
-      const clear = 1 - smooth(k);
+      const rise = smooth(ramp(t, 30.8, 31.25));
+      const k = ramp(t, 31.2, 32.2);
+      const clear = rise * (1 - smooth(k));
       for (let i = 0; i < 70; i++) {
         const a = hash(i * 1.9) * Math.PI * 2;
-        const r = Math.sqrt(hash(i * 4.3)) * 24;
-        const o = clear * (0.55 + 0.4 * hash(i * 3)) * clamp(1.6 - k * (0.6 + r / 24));
-        puff.add(Math.cos(a) * r, 1.5 + hash(i) * 2 + k * 3, Math.sin(a) * r, 8 + k * 6, 0xf6faff, o);
+        const r = Math.sqrt(hash(i * 4.3)) * 22;
+        const o = clear * (0.4 + 0.35 * hash(i * 3));
+        puff.add(Math.cos(a) * r, 0.6 + hash(i) * 0.8, Math.sin(a) * r, 3.2 + rise * 2.4, 0xe8eef6, o);
       }
-      for (let i = 0; i < 40; i++) {
+      for (let i = 0; i < 24; i++) {
         const a = hash(i * 2.7 + 5) * Math.PI * 2;
-        const r = 4 + hash(i * 6.1) * 19;
-        glow.add(Math.cos(a) * r, 2, Math.sin(a) * r, 1.0, 0xdff2ff, clear * 0.9, 5 + hash(i) * 5);
+        const r = 4 + hash(i * 6.1) * 16;
+        glow.add(Math.cos(a) * r, 1.2, Math.sin(a) * r, 1.6, 0xdde6f2, clear * 0.45, 1.2);
       }
-      glow.add(0, 10, 0, 6, 0xffb040, 0.7);
     }
     // quick dust when the camp becomes the town
     const dust = pulse(t, 30.78, 31.05, 0.08, 0.05);
@@ -826,15 +819,15 @@ export class Director {
 
   updateMeat(t, b2) {
     const osc = this.osc;
-    const t0 = 29;
-    if (t < t0 || t > 30.6) {
+    const t0 = 28.93;
+    if (t < t0 || t > 30.55) {
       this.meat.update(() => null);
       return;
     }
     const tau = t - t0;
-    const top = [F[0], 3.1, F[1]];
+    const top = [F[0], 2.15, F[1]];
     this.meat.update((i) => {
-      const leave = 29.52 + (i / 90) * 0.72;
+      const leave = 29.67 + (i / 90) * 0.47;
       const a = hash(i * 1.7) * Math.PI * 2;
       const rr = 0.3 + Math.sqrt(hash(i * 3.1)) * 2.2;
       const rise = easeOut(clamp(tau / 0.4));
@@ -844,8 +837,8 @@ export class Director {
       const u = clamp((t - leave) / 0.34);
       if (u >= 1) return null;
       const e = easeIn(u) * 0.6 + u * 0.4;
-      const midx = lerp(hx, top[0], 0.45) - 1.5;
-      const midy = hy + 2.2;
+      const midx = lerp(hx, top[0], 0.42);
+      const midy = Math.max(hy, 1.2) + 3.6;
       const x = (1 - e) * (1 - e) * hx + 2 * e * (1 - e) * midx + e * e * top[0];
       const y = (1 - e) * (1 - e) * hy + 2 * e * (1 - e) * midy + e * e * top[1];
       const z = (1 - e) * (1 - e) * hz + 2 * e * (1 - e) * lerp(hz, top[2], 0.5) + e * e * top[2];
@@ -953,10 +946,14 @@ export class Director {
     arc(26.58, 27.5, [ms.x, 2.8, ms.z], [T[0], 5.2, T[1]], 18, 3.0);
 
     /* upgrade badge above the tower */
-    if (t > 26.4 && t < 27.5) {
+    if (t > 26.43 && t < 27.5) {
       const [x, y] = P(T[0], 6.0, T[1]);
-      const ready = t > 27.28;
-      hud.put(x, y - 16, `<div class="upg ${ready ? 'ok' : ''}">${LOG_SMALL}<i></i></div>`, pop(26.4, 27.5));
+      const fill = Math.round(ramp(t, 27.167, 27.433) * 100);
+      hud.put(x, y - 16, `<div class="upg" style="background:linear-gradient(to top,#46e85a ${fill}%,#fff ${fill}%)">${LOG_SMALL}<i></i></div>`, pop(26.43, 27.5));
+    }
+    if (balled) {
+      const [x, y] = P(B2[0], 1.7, B2[1]);
+      hud.put(x, y, SHIELD, { opacity: 0.95, scale: 1.15, z: 6 });
     }
 
     /* comic text */
@@ -1010,6 +1007,7 @@ const RAYS = `
 </svg>`;
 
 const LOG_SMALL = `<svg viewBox="0 0 64 64" width="30" height="30"><g transform="rotate(-24 32 32)"><rect x="9" y="18" width="40" height="28" rx="11" fill="#9a5426"/><ellipse cx="47.5" cy="32" rx="8.5" ry="13" fill="#f0cf6e"/></g></svg>`;
+const SHIELD = `<svg viewBox="0 0 80 92" width="78" height="90"><path d="M40 4L72 16V42C72 64 58 80 40 88C22 80 8 64 8 42V16Z" fill="#f4e2a8" stroke="#fff" stroke-width="4"/><path d="M40 14L64 23V42C64 59 53 72 40 79C27 72 16 59 16 42V23Z" fill="#e8b84a" stroke="#fff6d8" stroke-width="2"/></svg>`;
 
 const AHHH = `
 <svg viewBox="0 0 320 150" width="330" height="155">

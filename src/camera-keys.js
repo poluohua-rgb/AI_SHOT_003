@@ -37,13 +37,13 @@ export const CAMERA_KEYS = [
   // S3 both camps, pull-back f0096–f0110, hold to f0204
   k(96, P.fire), k(110, P.both), k(204, P.both),
   // S4 loot run, follow f0205–f0219, hold to f0257
-  k(205, P.both), k(216, [-12.0, -21.2, 20.5, 52, 0]), k(219, P.loot), k(229, P.loot), k(234, [-10.4, -20.6, 22.5, 46, 0]), k(257, [-10.4, -20.6, 22.5, 46, 0]),
-  // S5 return, f0258–f0273 and f0276–f0298, locked to f0346
-  k(258, P.loot), k(273, P.back), k(276, P.back), k(298, P.home), k(346, P.home),
-  // S6 furnace reveal, zoom-out f0347–f0359, hold to f0370
-  k(347, P.home), k(359, P.wide, 'soft'), k(370, P.wide),
+  k(205, P.both), k(216, [-12.0, -21.2, 20.5, 52, 0]), k(219, P.loot), k(229, P.loot),   k(234, [-10.4, -20.6, 22.5, 46, 0]), k(258, [-10.4, -20.6, 22.5, 46, 0]),
+  // S5 continues from that framing. Snapping back to the old loot pose was the false cut at 258.
+  k(273, P.back, 'linear'), k(276, P.back), k(298, P.home, 'linear'), k(346, P.home),
+  // S6 furnace reveal. The reference zoom is front-loaded, peaking two frames in.
+  k(347, P.home), k(359, P.wide, 'out2'), k(370, P.wide),
   // S7 one continuous zoom f0371–f0381, then locked. No hard cut.
-  k(371, P.wide), k(381, P.fight), k(438, P.fight),
+  k(371, P.wide), k(381, P.fight, 'linear'), k(438, P.fight),
   // S8 wood pile f0439–f0449, hold, small pan f0468–f0477
   k(439, P.fight), k(449, P.pile), k(467, P.pile), k(468, P.pile), k(477, P.carry), k(483, P.carry),
   // S9 whip to the orange camp f0484–f0506, hold to f0542
@@ -51,11 +51,14 @@ export const CAMERA_KEYS = [
   // S10 ease-in back to the tower f0543–f0558 (late peak), hold to f0625
   k(543, P.orangeFar), k(558, P.tower, 'in15'), k(625, P.tower),
   // S11 whip with the beam, zoom through the burn, follow the bear out
-  k(626, P.tower), k(634, P.orange), k(650, P.orange), k(675, P.orangeIn, 'linear'), k(705, P.orangeIn), k(712, P.orangeIn),
-  // S12 follows the bear off the orange camp. The reference has left by file 0718 and is on open snow by file 0729.
-  k(720, [12.2, -18.8, 18.5, 40, 0], 'out2'), k(728, [11.4, -18.0, 20, 38, 0]), k(739, P.boss), k(922, P.boss),
-  // S13 town zoom-out f0923–f0936, then locked
-  k(923, P.boss), k(936, P.town), k(989, P.town),
+  k(626, P.tower), k(634, P.orange, 'linear'),
+  // The burn zoom is fast from the first frame, then the bear is followed out from f0705.
+  k(650, P.orange), k(658, [17.9, -23.3, 32.6, 40, 0]), k(675, P.orangeIn, 'linear'),
+  k(705, P.orangeIn), k(721, [14.6, -20.4, 28, 38, 0]),
+  // By file 0731 the blue camp is in the lower left and the bear is smaller, higher up.
+  k(727, [8.2, -16.4, 26, 36, 0]), k(730, [4.2, -12.2, 33, 33, 0]), k(739, P.boss), k(922, P.boss),
+  // S13 town zoom stays fast through f0936, in step with the wall.
+  k(923, P.boss), k(936, P.town, 'town'), k(989, P.town),
   // S14 hard cut into the end card at f0990
   k(990, P.end, 'cut'), [37.2, ...P.end2],
 ];
