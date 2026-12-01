@@ -1,12 +1,11 @@
 // Renders the scene exactly as src/ builds it (textures come from src/assets), plus a category-ID pass
 // for tools/assets/score.py. Served by Vite at /tools/assets/harness/.
-// ?preview=0 skips the two director-side material swaps that workstream B has yet to wire (snow ground,
-// town roofs). window.__ready, window.__seek(t), window.__id(on): on renders flat category colours (CATS).
+// The beauty pass goes through the frozen render baseline (src/render/pipeline.js createPost);
+// the ID pass renders raw. window.__ready, window.__seek(t), window.__id(on): on renders flat category colours (CATS).
 import * as THREE from 'three';
 import { Director } from '/src/director.js';
-import { loadAssets, snowGroundMaterial } from '/src/assets/index.js';
-import { tex } from '/src/assets/textures.js';
-import { createRenderer } from '/src/render/pipeline.js';
+import { loadAssets } from '/src/assets/index.js';
+import { createRenderer, createPost } from '/src/render/pipeline.js';
 
 export const CATS = [
   'ground', 'patch', 'post', 'band', 'cap', 'roofBlue', 'roofGold', 'townRoof', 'townWall', 'tower',
@@ -16,7 +15,6 @@ const idColor = (i) => new THREE.Color().setRGB(((i * 67 + 40) % 256) / 255, ((i
 window.__cats = CATS.map((c, i) => [c, '#' + idColor(i).getHexString(THREE.SRGBColorSpace)]);
 
 const params = new URLSearchParams(location.search);
-const preview = params.get('preview') !== '0';
 const renderer = createRenderer(document.getElementById('gl'), { capture: true });
 const noop = new Proxy(function () {}, { get: () => noop, apply: () => noop });
 const assetsReady = loadAssets(renderer);
@@ -73,15 +71,6 @@ for (const s of [director.main, director.h1, director.h2, director.red, director
   catOf.set(head.children[0], 'face');
 }
 
-if (preview) {
-  ground.material = snowGroundMaterial(1600);
-  director.town.children.filter((c) => c.userData && c.userData.roofMat).forEach((c) => {
-    const m = c.userData.roofMat;
-    m.map = tex('roof_town');
-    m.normalMap = tex('roof_town_n');
-    m.needsUpdate = true;
-  });
-}
 
 /* --------------------------------------------------------------- ID pass */
 const idMats = CATS.map((c, i) => new THREE.MeshBasicMaterial({ color: idColor(i) }));
@@ -145,21 +134,31 @@ function setId(on) {
 }
 
 let lastT = 0;
+const post = createPost(renderer, scene, director.camera);
+const beauty = () => post.render(lastT, director.camDist);
+/** Flat ID colours must bypass tone mapping and the post chain. */
+function renderRaw() {
+  const tm = renderer.toneMapping;
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.render(scene, director.camera);
+  renderer.toneMapping = tm;
+}
 window.__seek = (t) => {
   lastT = t;
   director.update(t);
-  renderer.render(scene, director.camera);
+  beauty();
   return true;
 };
 window.__id = (on) => {
   director.update(lastT);
   setId(on);
-  renderer.render(scene, director.camera);
+  if (on) renderRaw();
+  else beauty();
   if (on) setId(false);
   return true;
 };
 window.__director = director;
-window.__render = () => (renderer.render(scene, director.camera), true);
+window.__render = () => (beauty(), true);
 const _bb = new THREE.Box3();
 const _v3 = new THREE.Vector3();
 const _rt = new THREE.WebGLRenderTarget(720, 900);
@@ -184,7 +183,7 @@ window.__masks = (names) => {
   });
   const prevSize = renderer.getRenderTarget();
   renderer.setRenderTarget(_rt);
-  renderer.render(scene, director.camera);
+  renderRaw();
   const buf = new Uint8Array(720 * 900 * 4);
   renderer.readRenderTargetPixels(_rt, 0, 0, 720, 900, buf);
   renderer.setRenderTarget(prevSize);

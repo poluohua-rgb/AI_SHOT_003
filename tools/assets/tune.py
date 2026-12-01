@@ -23,7 +23,7 @@ TEXTURES = {
     'bear_white': ['bear_fur'], 'bear_scales': ['bear_scales'], 'parka': ['parka_chief', 'parka_chief_sleeve'],
     'meat': ['meat'], 'sticks': ['split_wood'], 'charred': ['charred'],
 }
-LIMITS = {'gain': (0.25, 4.0), 'contrast': (0.5, 2.5)}
+LIMITS = {'gain': (0.25, 8.0), 'contrast': (0.5, 2.5)}
 
 
 def lin(hexc):

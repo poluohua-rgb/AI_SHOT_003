@@ -65,10 +65,13 @@ function texMat(name, { repeat = [1, 1], color = 0xffffff, normal = 0.6, fallbac
 }
 
 /** Snow ground material; size is the plane's edge length in world units. */
+const SNOW_LIFT = 0x44587e;
+const FUR_LIFT = 0x767c9c;
 export function snowGroundMaterial(size = 1600) {
   const map = tex('snow', [size / 24, size / 24]);
   if (!map) return new THREE.MeshLambertMaterial({ color: PAL.snow });
-  const m = new THREE.MeshLambertMaterial({ color: 0xffffff, map });
+  // Under the AgX baseline a lit white albedo tops out below the reference snow; a cool self-lift closes it.
+  const m = new THREE.MeshLambertMaterial({ color: 0xffffff, map, emissive: SNOW_LIFT, emissiveMap: map });
   const n = tex('snow_n', [size / 24, size / 24]);
   if (n) {
     m.normalMap = n;
@@ -236,7 +239,7 @@ export class Fence {
     // Orange-camp stakes are pale sawn wood: a >1 instance colour brightens the bark without reading as burnt.
     this.barkColors = this.posts.map((p) =>
       stakes && postMat.map
-        ? new THREE.Color(1.95, 1.62, 1.32).multiplyScalar(1 + (p.r1 - 0.5) * 0.12)
+        ? new THREE.Color(1.75, 0.92, 0.42).multiplyScalar(1 + (p.r1 - 0.5) * 0.12)
         : new THREE.Color(postMat.map ? 0xffffff : PAL.bark).offsetHSL(0, 0, (p.r1 - 0.5) * 0.06),
     );
     this.state = null;
@@ -554,11 +557,12 @@ export function makeBear({ armored = false, scale = 0.8 } = {}) {
   root.add(inner);
   // Reference: white bear length:height ~1.45 and about two thirds as wide as tall from the front;
   // the armoured bear is longer and lower (w:h ~1.9 crouched).
-  inner.scale.set(scale * (armored ? 1.0 : 0.92), scale * 1.04, scale * (armored ? 0.82 : 0.72));
+  const k = armored ? 1 : 1.12;
+  inner.scale.set(scale * k * (armored ? 1.0 : 0.92), scale * k * 1.04, scale * k * (armored ? 0.82 : 0.72));
   let fur;
   const baked = tex(armored ? 'bear_scales' : 'bear_fur', armored ? [3, 2] : [2, 2]);
   if (baked) {
-    fur = new THREE.MeshLambertMaterial({ color: 0xffffff, map: baked });
+    fur = new THREE.MeshLambertMaterial({ color: 0xffffff, map: baked, emissive: armored ? 0x000000 : FUR_LIFT, emissiveMap: baked });
     fur.normalMap = tex(armored ? 'bear_scales_n' : 'bear_fur_n', armored ? [3, 2] : [2, 2]);
     fur.normalScale.set(armored ? 0.7 : 0.3, armored ? 0.7 : 0.3);
   } else if (armored) {
@@ -722,20 +726,22 @@ export function makeFurnace() {
   const g = G();
   // Reference T1: a stave bucket that flares towards its molten mouth (height ~1.2x its top
   // diameter) standing in a low octagonal stone ring with a few raking struts.
+  const S = 0.88;
   const stone = texMat('stones', { repeat: [4, 1], fallback: 0x6f6068 });
-  g.add(M(new THREE.CylinderGeometry(1.3, 1.5, 0.55, 8), stone, 0, 0.275, 0));
+  g.add(M(new THREE.CylinderGeometry(1.3 * S, 1.5 * S, 0.55, 8), stone, 0, 0.275, 0));
   const glowMat = basic(0xff8a22);
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2 + 0.3;
     const slot = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.26, 0.12), glowMat);
-    slot.position.set(Math.cos(a) * 1.4, 0.28, Math.sin(a) * 1.4);
+    slot.position.set(Math.cos(a) * 1.4 * S, 0.28, Math.sin(a) * 1.4 * S);
     slot.rotation.y = -a + Math.PI / 2;
     g.add(slot);
-    const strut = M(new THREE.BoxGeometry(0.18, 1.3, 0.18), lam(0x4a3a3e), Math.cos(a + 0.5) * 1.3, 0.62, Math.sin(a + 0.5) * 1.3);
+    const strut = M(new THREE.BoxGeometry(0.18, 1.3, 0.18), lam(0x4a3a3e), Math.cos(a + 0.5) * 1.3 * S, 0.62, Math.sin(a + 0.5) * 1.3 * S);
     strut.rotation.set(Math.sin(a + 0.5) * 0.55, 0, -Math.cos(a + 0.5) * 0.55);
     g.add(strut);
   }
   const barrel = G(0, 0.5, 0);
+  barrel.scale.setScalar(S);
   g.add(barrel);
   const metal = texMat('metal', { fallback: PAL.metal });
   const BH = 2.3;
@@ -841,7 +847,7 @@ let roofGoldTex;
  * Gabled cabin. style: 'blue' (frosted metal roof) or 'gold' (warm plank roof).
  * userData.roofMat / winMat let the timeline freeze it.
  */
-export function makeCabin({ style = 'blue', w = 4.4, d = 3.4, h = 1.6, roof } = {}) {
+export function makeCabin({ style = 'blue', w = 2.9, d = 2.2, h = 1.3, roof } = {}) {
   const roofName = style === 'blue' ? (roof === 'town' ? 'roof_town' : 'roof_blue') : 'roof_gold';
   const roofMap = tex(roofName);
   if (!roofMap) {
@@ -855,7 +861,7 @@ export function makeCabin({ style = 'blue', w = 4.4, d = 3.4, h = 1.6, roof } = 
   g.add(M(new THREE.BoxGeometry(w + 0.14, 0.32, d + 0.14), texMat('stones', { repeat: [3, 0.4], fallback: 0x6c6470 }), 0, 0.16, 0));
   // Reference cabins: ~45 degree roof about as tall as the walls, deep eaves, riveted metal trim on every edge.
   const rise = d * 0.42;
-  const eave = 0.45;
+  const eave = Math.min(0.45, d * 0.14);
   const run = d / 2 + eave;
   const slope = Math.hypot(run, rise * (run / (d / 2)));
   const ang = Math.atan2(rise, d / 2);
@@ -921,7 +927,7 @@ export function makeCabin({ style = 'blue', w = 4.4, d = 3.4, h = 1.6, roof } = 
 export function makeTower() {
   const g = G();
   const wood = texMat('planks', { fallback: 0x9a5c3e });
-  const log = texMat('bark', { color: 0xcfe0ff, repeat: [1, 2], fallback: 0x4a3240 });
+  const log = texMat('bark', { color: 0x9ca1bf, repeat: [1, 2], fallback: 0x4a3240 });
   const dk = log;
   const H = 4.6;
   const B = 0.8;
@@ -1158,7 +1164,7 @@ export class Chunks {
     // Pink-red palettes are meat, pale ones split wood; the baked map carries the colour.
     const avg = colors.reduce((a, c) => a.add(_c.set(c)), new THREE.Color(0, 0, 0)).multiplyScalar(1 / colors.length);
     const map = tex(avg.g < 0.42 ? 'meat' : 'split_wood');
-    this.mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff, map }), n);
+    this.mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff, map, emissive: map ? 0x4a3634 : 0x000000, emissiveMap: map }), n);
     this.mesh.castShadow = true;
     this.mesh.frustumCulled = false;
     for (let i = 0; i < n; i++) {
