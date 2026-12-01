@@ -775,37 +775,40 @@ export function makeFurnace() {
   // Reference f0365-f0880: the barrel floats on a wide ring of pillow-shaped stone struts; from the raised
   // camera the fire chamber inside the ring glows orange around the barrel's foot and through the arched
   // openings between the stones, with log ends silhouetted in it.
-  const glowMat = basic(0xff7414, { fog: false });
-  const coreMat = basic(0xffb040, { fog: false });
-  const chamber = new THREE.Mesh(new THREE.CylinderGeometry(1.32 * S, 1.36 * S, 0.36, 16), glowMat);
-  chamber.position.y = 0.18;
+  // Deep orange rather than full-brightness: tone mapping and bloom wash bright glow colours to cream.
+  const glowMat = basic(0xe0500c, { fog: false, side: THREE.DoubleSide });
+  const coreMat = basic(0xff9a28, { fog: false });
+  // no solid course: a glowing chamber floor and wall sit inside the stone ring and show through its gaps
+  const chamber = new THREE.Mesh(new THREE.CylinderGeometry(1.34 * S, 1.34 * S, 0.06, 16), glowMat);
+  chamber.position.y = 0.03;
   g.add(chamber);
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(1.2 * S, 1.2 * S, 0.5, 16, 1, true), glowMat);
+  wall.position.y = 0.25;
+  g.add(wall);
   const core = new THREE.Mesh(new THREE.CylinderGeometry(0.98 * S, 0.98 * S, 0.02, 16), coreMat);
-  core.position.y = 0.37;
+  core.position.y = 0.07;
   g.add(core);
   const logMat = lam(0x3a2426);
   for (let i = 0; i < 4; i++) {
-    const log = M(new THREE.CylinderGeometry(0.06, 0.06, 2.3 * S, 6), logMat, 0, 0.4 + (i % 2) * 0.05, 0);
+    const log = M(new THREE.CylinderGeometry(0.06, 0.06, 2.3 * S, 6), logMat, 0, 0.14 + (i % 2) * 0.05, 0);
     log.rotation.set(Math.PI / 2, 0, (i / 4) * Math.PI + 0.2);
     g.add(log);
   }
-  const course = M(new THREE.CylinderGeometry(1.42 * S, 1.5 * S, 0.2, 16), stone, 0, 0.1, 0);
-  g.add(course);
-  hearth.push(course);
+  // upright arched stones, narrow enough to leave the gaps open
   const N = 7;
   const strutGeo = new THREE.SphereGeometry(0.5, 10, 7);
   for (let i = 0; i < N; i++) {
     const a = (i / N) * Math.PI * 2 + 0.2;
-    const st = M(strutGeo, stone, Math.cos(a) * 1.4 * S, 0.24, Math.sin(a) * 1.4 * S);
-    st.scale.set(0.9 * S, 0.6, 0.6 * S);
+    const st = M(strutGeo, stone, Math.cos(a) * 1.4 * S, 0.36, Math.sin(a) * 1.4 * S);
+    st.scale.set(0.72 * S, 0.84, 0.55 * S);
     st.rotation.y = -a + Math.PI / 2;
     g.add(st);
     hearth.push(st);
   }
   // Glow follows the furnace's existing heat state: the director hides the molten mouth when a furnace is
   // smashed or cold, and the chamber and the firelight on the stones go out with it.
-  const lit = new THREE.Color(0xff7414);
-  const litCore = new THREE.Color(0xffb040);
+  const lit = new THREE.Color(0xe0500c);
+  const litCore = new THREE.Color(0xff9a28);
   const cold = new THREE.Color(0x2a1c20);
   const barrel = G(0, 0.5, 0);
   barrel.scale.setScalar(S);
@@ -860,7 +863,7 @@ export function makeFurnace() {
     coreMat.color.copy(hot ? litCore : cold);
     if (stone.emissive) stone.emissive.setHex(hot ? 0x5a3004 : 0x000000);
   };
-  for (const m of [chamber, core, ...hearth]) m.onBeforeRender = heat;
+  for (const m of [chamber, wall, core, ...hearth]) m.onBeforeRender = heat;
   g.userData = { barrel, melt, melt2, glowMat };
   return g;
 }
