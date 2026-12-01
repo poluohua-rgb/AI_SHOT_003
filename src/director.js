@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {
   PAL, lam, basic, Fence, makePatch, makeGroundGlow, makeSurvivor, makeBear, makeCampfire, makeFirePit,
   makeFurnace, makeFurnace2, makeBigFurnace, makeCabin, makeTower, makeHologram, makeRack, makeTrees,
-  makeTownWall, Chunks, canvasTex,
+  makeTownWall, Chunks, canvasTex, snowGroundMaterial, trenchMaterial,
 } from './assets/index.js';
 import { SpritePool, Snowfall, puffTexture } from './fx/index.js';
 import { clamp, lerp, ramp, pulse, kf, hash, smooth, linear, easeOut, easeIn, backOut, Path } from './util.js';
@@ -92,7 +92,7 @@ export class Director {
     sun.shadow.normalBias = 0.03;
     scene.add(sun, sun.target);
 
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), new THREE.MeshLambertMaterial({ color: PAL.snow }));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), snowGroundMaterial(1600));
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     scene.add(ground);
@@ -209,7 +209,7 @@ export class Director {
     const ring = (n, r, off) => {
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + off;
-        const c = makeCabin({ style: 'blue', w: 3.8 + hash(i * 3 + r) * 1.4, d: 3.0 + hash(i * 7 + r) * 0.8 });
+        const c = makeCabin({ style: 'blue', roof: 'town', w: 3.8 + hash(i * 3 + r) * 1.4, d: 3.0 + hash(i * 7 + r) * 0.8 });
         c.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
         c.rotation.y = hash(i * 13 + r) * 6;
         c.scale.setScalar(0.66);
@@ -224,7 +224,7 @@ export class Director {
     this.endSet = new THREE.Group();
     this.endSet.position.set(E[0], 0, E[1]);
     scene.add(this.endSet);
-    const trench = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 40), new THREE.MeshBasicMaterial({ color: 0x8fa9dc }));
+    const trench = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 40), trenchMaterial(40));
     trench.rotation.x = -Math.PI / 2;
     trench.position.y = 0.03;
     const rim = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 40), new THREE.MeshBasicMaterial({ color: 0xeef4fc }));
