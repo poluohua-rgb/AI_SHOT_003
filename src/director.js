@@ -515,7 +515,7 @@ export class Director {
     if (mouthCore) mouthCore.color.setHex(0xff9a28);
     if (campOn) {
       if (t < 11.3) glow.add(F[0], 0.8, fireZ, 3.4 * fireLevel + 0.6, 0xff8a2a, 0.75);
-      else if (t < 11.55) glow.add(F[0], 0.5, F[1], 3.2, 0xff8a2a, 0.8);
+      else if (t < 11.55) glow.add(F[0], 0.5, F[1], 1.05, 0xff8a2a, 0.42);
       else if (!f2) {
         const my = 2.58 * this.furnace.scale.y + 0.2;
         // The hearth arches are open now, so the chamber mesh is the fire. Sprites in the gaps
@@ -545,7 +545,7 @@ export class Director {
     this.lightTower.intensity = this.tower.visible ? 18 : 0;
     this.holo1.visible = campOn && t >= 18.76 && t < 19.95;
     this.holo2.visible = false;
-    this.towerOutline.visible = campOn && t >= 26.4333 && t < 27.5;
+    this.towerOutline.visible = campOn && t >= 26.43 && t < 27.5;
     for (const [t0, lv] of [[19.85, 1], [27.36, 2]]) {
       const fl = pulse(t, t0 - 0.03, t0 + 0.3, 0.03, 0.25);
       if (fl > 0 && campOn) {
@@ -581,6 +581,7 @@ export class Director {
       smoke: t >= 4.4 && t < 4.733,
       spikes: t >= 4.4 && t < 4.733,
       cover: t >= 4.733 && t < 5.15,
+      bulk: 0.56,
     });
 
     /* ------------------------------------------------ orange camp ----- */
@@ -595,6 +596,7 @@ export class Director {
       smoke: t >= 21.5667 && t < 22.4,
       spikes: t >= 21.5667 && t < 22.4,
       cover: t >= 22.4 && t < 22.7,
+      bulk: 0.75,
     });
     this.patchOrange.visible = orangeOn && frozen < 1;
     this.patchOrange.scale.setScalar(ORANGE_R + 1.4);
@@ -734,10 +736,10 @@ export class Director {
       this.ball.scale.setScalar(0.4 + 0.6 * k);
       this.ball.rotation.set(osc * 0.6, osc * 0.4, 0);
       this.shield.position.copy(this.ball.position);
-      // Diameter about 7 world units: 38% of the frame at the boss camera.
-      this.shield.scale.setScalar(1.62);
+      // Sized so the pale aura matches the reference's on-screen area at the boss camera.
+      this.shield.scale.setScalar(1.12);
       this.shield.material.uniforms.uOp.value = 0.92;
-      this.fx.auraDisc(B2[0], 1.7, B2[1], 8.2);
+      this.fx.auraDisc(B2[0], 1.7, B2[1], 5.64);
       for (let i = 0; i < 10; i++) {
         const ph = (osc * 1.6 + i / 10) % 1;
         if (ph > 0.55) continue;
@@ -745,7 +747,7 @@ export class Director {
         const b = (hash(i * 9) - 0.4) * 0.9;
         const dir = [Math.cos(a) * Math.cos(b), 0.15 + Math.sin(b) * 0.45, Math.sin(a) * Math.cos(b)];
         const p = [B2[0] + dir[0] * 2.4, 1.7 + dir[1] * 1.2, B2[1] + dir[2] * 2.4];
-        const reach = 3.4 + hash(i * 2.2) * 2.2;
+        const reach = (3.4 + hash(i * 2.2) * 2.2) * 0.69;
         const q = p.map((v, n) => v + dir[n] * reach * (0.45 + ph));
         this.fx.spark(p, q, i % 2 ? 0xfff4ea : 0xffb8d0);
       }
@@ -786,7 +788,11 @@ export class Director {
     const muzzle = (s, dir, scale = 1) => [s.x + Math.sin(dir) * 1.0 * scale, 1.3 * scale, s.z + Math.cos(dir) * 1.0 * scale];
     if (t > 2.1 && t < 4.4) {
       const r = redPath.at(t);
-      shoot(muzzle(r, redPath.heading(t), 1.23), [b1.x, 2.2, b1.z], 2.15, 0.7, 1);
+      const from = muzzle(r, redPath.heading(t), 1.23);
+      shoot(from, [b1.x, 2.2, b1.z], 2.15, 0.7, 1);
+      // Close-ups are unchanged. From frame 99 the pullback has shrunk the world-size flash
+      // below the reference, so a camera-facing burst holds the on-screen size through frame 115.
+      if (t >= 99 / 30 && t < 116 / 30) this.fx.hotFlash(from[0], from[1], from[2], this.camDist * 0.061);
     }
     if (t > 12.92 && t < 14.15) {
       shoot(muzzle(ms, mainPath.heading(t), MAIN_S), [b1.x, 2.2, b1.z], 12.92, 0.3, 2);
@@ -818,7 +824,7 @@ export class Director {
       const u = Math.max(0.72, ramp(t, 3.94, 4.1333));
       const head = from.map((v, k) => lerp(v, to[k], u));
       const tail = from.map((v, k) => lerp(v, to[k], Math.max(0, u - 0.78)));
-      this.fx.beam(tail, head, 1, 0.9, 0.46);
+      this.fx.beam(tail, head, 1, 0.45, 0.46);
       if (u > 0.92) glow.add(to[0], to[1], to[2], 2.2, 0xfff5d0, 1 - ramp(t, 4.1333, 4.16));
     }
     // tower bolts
@@ -845,7 +851,7 @@ export class Director {
       const from = [b2.x - 16, 2.2, b2.z + 1.8];
       const to = [b2.x - 0.5, 1.8, b2.z];
       const head = from.map((v, k) => lerp(v, to[k], u));
-      this.fx.beam(from, head, fade, 1.6);
+      this.fx.beam(from, head, fade, 2.95);
       glow.add(b2.x, 1.8, b2.z, 2.4, 0xfff6d0, fade * 0.7);
     }
 
@@ -894,12 +900,12 @@ export class Director {
         const decay = 1 - 0.48 * smooth(ramp(t, 31.36, 31.75));
         const s = fade * decay * (0.20 + 0.80 * g);
         // Centred on the town and tall enough to reach the snow below it.
-        this.fx.bank(-2, 2.2, 0, 48 * s, 46 * s);
+        this.fx.bank(-2, 2.2, 0, 48 * s * 0.892, 46 * s * 0.892);
         const wallK = smooth(ramp(t, 31.15, 31.45));
         if (wallK > 0.05) {
           for (let i = 0; i < 8; i++) {
             const a = (i / 8) * Math.PI * 2 + 0.4;
-            this.fx.bank(Math.cos(a) * 15, 2.4, Math.sin(a) * 15, 12 * wallK * fade, 8 * wallK * fade);
+            this.fx.bank(Math.cos(a) * 15, 2.4, Math.sin(a) * 15, 12 * wallK * fade * 0.892, 8 * wallK * fade * 0.892);
           }
         }
       }
@@ -956,7 +962,7 @@ export class Director {
     presentEffects(renderer, this.scene, this.camera);
   }
 
-  fenceFire(fence, front, vanish, t, { smoke = false, spikes = false, cover = false } = {}) {
+  fenceFire(fence, front, vanish, t, { smoke = false, spikes = false, cover = false, bulk = 1 } = {}) {
     const posts = fence.fire(front);
     const burnAt = fence.burnAt || 0;
     posts.forEach(([x, z, flame, charred, r]) => {
@@ -965,8 +971,8 @@ export class Director {
       const u = Math.abs(d) / Math.PI;
       // Flames stay on the part the char has not covered. Charcoal and thorns take the near arc.
       if (flame > 0.06 && !(smoke && u < 0.55)) this.fx.flame(x, z, flame, r, t);
-      if (spikes && u < 0.92) this.fx.spike(x, z, 0.9, r, a);
-      if (smoke && u < 0.62) this.fx.smoke(x, z, 0.8, r, t);
+      if (spikes && u < 0.92) this.fx.spike(x, z, 0.9, r, a, bulk);
+      if (smoke && u < 0.62) this.fx.smoke(x, z, 0.8, r, t, bulk);
       if (cover) this.fx.bank(x, 1.35, z, 1.35, 2.5);
       if (vanish > 0.35 && charred > 0.25) this.fx.mist(x, z, vanish * (1 - vanish * 0.4), r);
     });

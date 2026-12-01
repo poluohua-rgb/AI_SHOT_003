@@ -325,10 +325,10 @@ export class EffectField {
   }
 
   /** Low wide charcoal sitting on the burnt arc, not a tall puff. */
-  smoke(x, z, k, seed, time) {
+  smoke(x, z, k, seed, time, bulk = 1) {
     if (k < 0.04) return;
     const drift = Math.sin(time * 1.2 + seed * 12) * 0.12;
-    const s = 0.85 + k * 0.55;
+    const s = (0.85 + k * 0.55) * bulk;
     if (this._ns < this.smokes.length) {
       const [px, py, pz] = this._front(x + drift, 1.05, z, 0.25);
       putBillboard(this.smokes, this._ns++, px, py, pz, s * 1.35, s * 0.7);
@@ -342,18 +342,18 @@ export class EffectField {
   }
 
   /** A cluster of obsidian thorns. `a` is the outward angle. */
-  spike(x, z, k, seed, a) {
+  spike(x, z, k, seed, a, bulk = 1) {
     const n = 3;
     for (let s = 0; s < n; s++) {
       if (this._nk >= this.spikes.userData.max || k < 0.08) return;
       const j = (s - 1) * 0.28;
-      const h = (1.7 + seed * 1.5 + s * 0.2) * k;
+      const h = (1.7 + seed * 1.5 + s * 0.2) * k * bulk;
       const lean = 0.45 + seed * 0.4;
       const ang = a + j * 0.4;
       const [px, , pz] = this._front(x + Math.cos(ang) * j, 0, z + Math.sin(ang) * j, 0.2);
       _d.position.set(px, 0, pz);
       _d.quaternion.setFromAxisAngle(new THREE.Vector3(-Math.sin(ang), 0, Math.cos(ang)), lean);
-      _d.scale.set(0.85 + seed * 0.55, h, 0.7 + (1 - seed) * 0.4);
+      _d.scale.set((0.85 + seed * 0.55) * bulk, h, (0.7 + (1 - seed) * 0.4) * bulk);
       _d.updateMatrix();
       this.spikes.setMatrixAt(this._nk++, _d.matrix);
     }
@@ -437,6 +437,19 @@ export class EffectField {
   frost(x, y, z, sx, sz) {
     if (this._nr >= this.frosts.length) return;
     putFlat(this.frosts, this._nr++, x, y, z, sx, sz == null ? sx : sz, 0);
+  }
+
+  /** Camera-facing hot burst. `size` is the world width, so it can track camera distance. */
+  hotFlash(x, y, z, size) {
+    if (size <= 0.05 || this._nd >= this.discs.length) return;
+    const d = this.discs[this._nd++];
+    d.visible = true;
+    d.position.set(x, y, z);
+    d.up.set(0, 1, 0);
+    d.lookAt(_camPos);
+    d.scale.set(size, size * 0.72, 1);
+    d.material.opacity = 1;
+    d.material.color.setHex(0xffffff);
   }
 
   muzzle(from, to, life) {
