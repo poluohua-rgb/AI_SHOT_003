@@ -333,7 +333,7 @@ export function makeSurvivor({ color = PAL.parka, scale = 1, beard = false, legs
   stack.rotation.x = -0.12;
   torso.add(stack);
   const planks = [];
-  const plankGeo = new THREE.BoxGeometry(0.84, 0.17, 0.32);
+  const plankGeo = new THREE.BoxGeometry(0.92, 0.17, 0.32);
   const plankMat = lam(PAL.plank);
   const plankMat2 = lam(0x8f5636);
   for (let i = 0; i < 20; i++) {
@@ -493,7 +493,7 @@ export function makeBear({ armored = false, scale = 0.8 } = {}) {
     head.rotation.y = Math.sin(walk * 0.5) * 0.12 * amp;
     jaw.visible = roar > 0.3;
     jaw.rotation.x = roar * 0.5;
-    inner.position.y = Math.abs(c) * 0.06 + lie * 0.75 * scale - 0.42 * scale * (1 - 0.5 * rear);
+    inner.position.y = Math.abs(c) * 0.06 + lie * 0.75 * scale - (armored ? 0.72 : 0.42) * scale * (1 - 0.5 * rear);
     inner.rotation.z = lie * 1.35;
   };
   root.pose();

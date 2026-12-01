@@ -24,7 +24,7 @@ const O = [19.5, -22.5]; // orange camp
 const ORANGE_R = 9;
 const ORANGE_HIT = 165 * D2R; // where the armoured bear claws the orange fence
 const T = [-1.5, -7.9]; // watchtower
-const B2A = [8.6, -19.5];
+const B2A = [9.6, -19.0];
 const B1 = [-8.4, -12.8]; // where the white bear is shot
 const PILE = [-8.5, -15.6]; // where its sticks land
 const B2 = [5.4, -13.2]; // where the armoured bear is fought
@@ -36,19 +36,19 @@ const face = (from, to) => Math.atan2(to[0] - from[0], to[1] - from[1]);
 const mainPath = new Path([
   [0, -7.7, -7.1], [0.7, -3.3, -8.3, -0.35], [2.0, -3.3, -8.3], [2.3, -1.3, -5.9, -0.5], [3.1, -1.3, -5.9],
   [3.55, -3.3, -8.3, -0.75], [6.55, -3.3, -8.3], [6.8, -7.0, -6.6], [6.95, -8.6, -8.2], [7.6, -13.0, -17.5, face([-13, -17.5], RACK)],
-  [8.65, -13.0, -17.5], [9.1, -8.6, -10.4], [9.25, -8.6, -8.2], [9.4, -7.0, -6.6], [9.95, -2.2, -5.4, face([-2.2, -5.4], F)], [11.4, -2.2, -5.4],
+  [8.65, -13.0, -17.5], [9.3, -8.6, -10.4], [9.5, -8.6, -8.2], [9.65, -7.0, -6.6], [10.05, -2.2, -5.4, face([-2.2, -5.4], F)], [11.4, -2.2, -5.4],
   [12.2, 0.4, -7.6, Math.PI], [12.45, 0.4, -7.7], [12.85, -4.6, -6.4, face([-4.6, -6.4], B1)], [14.5, -4.6, -6.4], [14.75, -6.6, -6.2], [14.95, -8.3, -7.9],
-  [15.25, -8.2, -9.9, Math.PI], [15.7, -8.4, -13.0, Math.PI], [16.2, -8.4, -13.0], [16.85, 1.7, -15.2, 1.45], [18.0, 1.7, -15.2], [18.3, 2.3, -11.8],
+  [15.25, -8.2, -9.9, Math.PI], [16.2, -8.2, -9.9], [16.85, 1.7, -15.2, 1.45], [18.0, 1.7, -15.2], [18.3, 2.3, -11.8],
   [18.7, 0.9, -7.6, -1.35], [24.2, 0.9, -7.6], [24.6, 2.4, -9.2, face([2.4, -9.2], B2)], [29.3, 2.4, -9.2], [29.9, 2.9, -5.6, face([2.9, -5.6], F)], [40, 2.9, -5.6],
 ]);
 const h1Path = new Path([
   [12.0, 3.8, -0.7], [12.4, 1.8, -6.6, Math.PI], [12.5, 1.8, -6.6], [12.9, -5.6, -5.2, face([-5.6, -5.2], B1)], [14.55, -5.6, -5.2], [14.8, -6.7, -6.0], [15.0, -8.9, -8.3],
-  [15.3, -9.9, -10.3, Math.PI], [15.75, -10.2, -12.6, Math.PI], [16.2, -10.2, -12.6], [16.9, 0.2, -15.9, 1.45], [18.0, 0.2, -15.9], [18.38, 2.3, -11.8],
+  [15.3, -9.9, -10.3, Math.PI], [16.2, -9.9, -10.3], [16.9, 0.2, -15.9, 1.45], [18.0, 0.2, -15.9], [18.38, 2.3, -11.8],
   [18.75, 2.6, -7.4, -1.3], [24.2, 2.6, -7.4], [24.6, 4.6, -8.8, face([4.6, -8.8], B2)], [29.35, 4.6, -8.8], [29.95, 5.0, -4.3, face([5.0, -4.3], F)], [40, 5.0, -4.3],
 ]);
 const h2Path = new Path([
   [12.0, -2.5, -0.2], [12.4, -0.9, -6.4, Math.PI], [12.55, -0.9, -6.4], [12.95, -3.4, -5.6, face([-3.4, -5.6], B1)], [14.6, -3.4, -5.6], [14.85, -6.5, -6.2], [15.05, -8.7, -8.1],
-  [15.35, -6.4, -10.0, Math.PI], [15.8, -6.6, -12.4, Math.PI], [16.2, -6.6, -12.4], [16.95, 3.0, -16.4, 1.45], [18.0, 3.0, -16.4], [18.44, 2.3, -11.8],
+  [15.35, -6.4, -10.0, Math.PI], [16.2, -6.4, -10.0], [16.95, 3.0, -16.4, 1.45], [18.0, 3.0, -16.4], [18.44, 2.3, -11.8],
   [18.8, -0.6, -7.2, -1.3], [24.2, -0.6, -7.2], [24.6, 0.6, -9.3, face([0.6, -9.3], B2)], [29.4, 0.6, -9.3], [30.0, 1.2, -6.9, face([1.2, -6.9], F)], [40, 1.2, -6.9],
 ]);
 const redPath = new Path([
@@ -65,14 +65,14 @@ const bear1Path = new Path([
 const bear2Path = new Path([
   [16, B2A[0], B2A[1], face(B2A, [O[0], O[1] + 1.5])], [21.4, B2A[0], B2A[1]], [22.2, O[0] - 6.6, O[1] + 1.3],
   [22.6, O[0] - 5.0, O[1] + 1.4, face([0, 0], [1, -0.1])], [22.9, O[0] - 5.0, O[1] + 1.4], [23.08, O[0] - 3.4, O[1] + 0.6],
-  [23.6, O[0] - 3.4, O[1] + 0.6], [24.0, 12.5, -17.5], [24.75, B2[0], B2[1], face(B2, [2.4, -9.2])], [40, B2[0], B2[1]],
+  [23.8, O[0] - 3.4, O[1] + 0.6], [24.75, B2[0], B2[1], face(B2, [2.4, -9.2])], [40, B2[0], B2[1]],
 ]);
 
 const woodKeys = [
   [7.62, 0], [8.55, 2300], [10.05, 2300], [11.05, 700], [14.88, 700], [15.86, 2850], [18.68, 2850], [19.83, 1200],
-  [26.5, 1200], [27.3, 170], [28.86, 170], [29.52, 2195], [29.75, 2195], [30.25, 100], [31.02, 100], [32.9, 1386],
+  [26.5, 1200], [27.3, 170], [28.86, 170], [29.52, 2195], [29.75, 2195], [30.25, 100], [31.02, 100], [32.9, 1366],
 ];
-const meatKeys = [[28.86, 0], [29.52, 1890], [29.75, 1890], [30.25, 80], [31.02, 80], [32.9, 1505]];
+const meatKeys = [[28.86, 0], [29.52, 1890], [29.75, 1890], [30.25, 80], [31.02, 80], [32.9, 1484]];
 const tempKeys = [[11.48, -94], [11.7, -77], [11.88, -58], [30.85, -58], [31.0, -29], [31.2, -4]];
 
 export class Director {
@@ -157,9 +157,9 @@ export class Director {
       return c;
     });
     this.snowRoofs = this.cabinsO.map((c) => {
-      const s = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.5, 4.3), lam(0xf4f8ff));
+      const s = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.22, 3.9), lam(0xf4f8ff));
       s.position.copy(c.position);
-      s.position.y = 2.75 * 0.85;
+      s.position.y = 2.95 * 0.85;
       s.rotation.y = c.rotation.y;
       s.userData.k = 0.66;
       s.castShadow = true;
@@ -174,7 +174,7 @@ export class Director {
     this.h2 = add(makeSurvivor({ scale: 0.82 }));
     this.red = add(makeSurvivor({ color: PAL.parkaRed, scale: 0.95, legs: 0x5a2a2a }));
     this.bear1 = add(makeBear({ scale: 1.02 }));
-    this.bear2 = add(makeBear({ armored: true, scale: 1.4 }));
+    this.bear2 = add(makeBear({ armored: true, scale: 1.25 }));
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(1.5, 14, 10), this.bear2.userData.fur);
     this.ball.castShadow = true;
     scene.add(this.ball);
@@ -243,7 +243,7 @@ export class Director {
     /* debris */
     const stickGeo = new THREE.BoxGeometry(0.22, 0.22, 1.45);
     this.sticks = new Chunks(90, stickGeo, [0xf0c0b0, 0xe6ad9c, 0xf6d0c2, 0xdc9f8e]);
-    const meatGeo = new THREE.BoxGeometry(0.34, 0.2, 0.62);
+    const meatGeo = new THREE.BoxGeometry(0.44, 0.26, 0.78);
     this.meat = new Chunks(90, meatGeo, [0xe8839a, 0xd9667c, 0xf2a3b4, 0xe9b9a0, 0xcc5a6e]);
     scene.add(this.sticks.mesh, this.meat.mesh);
 
@@ -335,11 +335,12 @@ export class Director {
     this.fireBlue.animate(t, fireLevel);
     this.firePit.visible = campOn && t >= 11.2 && t < 11.45;
     const furnaceIn = backOut(ramp(t, 11.42, 11.6));
-    const f2 = t >= 30.36;
+    const f2 = t >= 30.43;
     this.furnace.visible = campOn && t >= 11.42 && !f2;
-    this.furnace.scale.setScalar(Math.max(0.01, furnaceIn * 0.85));
+    this.furnace.scale.setScalar(Math.max(0.01, furnaceIn * 0.85 * (1 - 0.7 * ramp(t, 30.34, 30.42))));
     this.furnace2.visible = campOn && f2;
-    this.furnace2.scale.setScalar(Math.max(0.01, backOut(ramp(t, 30.36, 30.5)) * 0.95));
+    const f2s = Math.max(0.01, backOut(ramp(t, 30.43, 30.58)) * 0.95);
+    this.furnace2.scale.set(f2s, f2s * lerp(0.4, 1, smooth(ramp(t, 30.52, 30.72))), f2s);
     const cabinIn = kf(t, [[11.5, 0], [11.68, 1.4], [12.25, 1]], linear);
     this.cabins.forEach((c, i) => {
       c.visible = campOn && t > 11.5 + i * 0.02;
@@ -421,8 +422,8 @@ export class Director {
 
     /* ------------------------------------------------ orange camp ----- */
     const orangeOn = t > 16.2 && t < 30.68;
-    const fireO = ramp(t, 21.1, 21.5);
-    const burnO = ramp(t, 21.3, 21.66);
+    const fireO = ramp(t, 21.1, 21.42);
+    const burnO = ramp(t, 21.5, 21.72);
     const vanO = ramp(t, 22.0, 22.5);
     const frozen = smooth(ramp(t, 23.3, 23.6));
     this.orangeFence.update({ hidden: !orangeOn || t >= 22.5, burn: burnO, burnAt: ORANGE_HIT, vanish: vanO });
@@ -469,8 +470,8 @@ export class Director {
 
     /* ------------------------------------------------ people ---------- */
     const peopleOn = !townOn && !endCard;
-    const carryMain = kf(t, [[7.75, 0], [8.6, 9], [10.05, 9], [11.05, 0], [15.25, 0], [15.85, 15], [18.7, 15], [19.85, 5], [24.3, 5], [24.6, 0]], linear);
-    const carryH = kf(t, [[15.3, 0], [15.9, 14], [18.75, 14], [19.8, 0]], linear);
+    const carryMain = kf(t, [[7.75, 0], [8.6, 9], [10.05, 9], [11.05, 0], [15.25, 0], [15.85, 20], [18.7, 20], [19.85, 6], [24.3, 6], [24.6, 0]], linear);
+    const carryH = kf(t, [[15.3, 0], [15.9, 18], [18.75, 18], [19.8, 0]], linear);
     const aimMain = Math.max(pulse(t, 2.35, 4.3, 0.15, 0.3), pulse(t, 12.75, 14.2, 0.15, 0.2), pulse(t, 24.65, 28.9, 0.15, 0.2));
     const cheer = Math.max(pulse(t, 5.4, 6.5, 0.15, 0.15) * 0.6, pulse(t, 29.0, 30.6, 0.15, 0.1) * (0.6 + 0.4 * Math.sin(t * 14)));
     this.main.visible = peopleOn;
@@ -613,8 +614,7 @@ export class Director {
     }
     if (t >= 20.9 && t < 21.25) {
       const fade = 1 - ramp(t, 21.02, 21.25);
-      puff.add(b2.x - 8, 2, b2.z + 1.2, 1.1, 0xff5a6a, fade * 0.9, 0.5);
-      glow.line([b2.x - 15, 2, b2.z + 1.6], [b2.x - 0.5, 1.8, b2.z], 22, 0.8, 0xff7a80, fade * 0.8, 0.5);
+      puff.line([b2.x - 16, 2, b2.z + 1.8], [b2.x - 0.5, 1.8, b2.z], 30, 0.9, 0xff5066, fade * 0.8, 0.5);
       glow.add(b2.x, 1.8, b2.z, 3.4, 0xffd0c0, fade);
     }
 
@@ -649,12 +649,7 @@ export class Director {
     // quick dust when the camp becomes the town
     const dust = pulse(t, 30.68, 30.95, 0.08, 0.05);
     if (dust > 0 && !townOn) {
-      for (let i = 0; i < 26; i++) {
-        const a = hash(i * 1.3) * Math.PI * 2;
-        const r = hash(i * 2.9) * 22;
-        puff.add(Math.cos(a) * r, 2, Math.sin(a) * r, 12, 0xf6faff, dust * 0.6);
-      }
-      glow.add(F[0], 2, F[1], 22, 0xff9a40, dust * 0.5);
+      glow.add(F[0], 2, F[1], 12, 0xff8a30, dust * 0.35);
     }
 
     /* ------------------------------------------------ end card -------- */
@@ -755,9 +750,9 @@ export class Director {
       const a = hash(i * 1.7) * Math.PI * 2;
       const rr = 0.3 + Math.sqrt(hash(i * 3.1)) * 2.2;
       const rise = easeOut(clamp(tau / 0.4));
-      const hx = b2.x + 0.2 + Math.cos(a) * rr * 1.1;
-      const hy = 1.6 + rise * (1.6 + hash(i * 6.6) * 2.6) + Math.sin(t * 3 + i) * 0.15;
-      const hz = b2.z - 0.6 + Math.sin(a) * rr * 0.5;
+      const hx = b2.x + Math.cos(a) * rr * 0.9;
+      const hy = 1.0 + rise * (0.8 + hash(i * 6.6) * 2.6) + Math.sin(t * 3 + i) * 0.12;
+      const hz = b2.z - 0.3 + Math.sin(a) * rr * 0.45;
       const u = clamp((t - leave) / 0.34);
       if (u >= 1) return null;
       const e = easeIn(u) * 0.6 + u * 0.4;
