@@ -10,6 +10,7 @@ import { createRenderer, createPost } from '/src/render/pipeline.js';
 export const CATS = [
   'ground', 'patch', 'post', 'band', 'cap', 'roofBlue', 'roofGold', 'townRoof', 'townWall', 'tower',
   'furnace', 'tree', 'bearWhite', 'bearArmor', 'parka', 'meat', 'sticks', 'cabinWall', 'fur', 'face',
+  'furnaceBase',
 ];
 const idColor = (i) => new THREE.Color().setRGB(((i * 67 + 40) % 256) / 255, ((i * 151 + 90) % 256) / 255, ((i * 211 + 170) % 256) / 255, THREE.SRGBColorSpace);
 window.__cats = CATS.map((c, i) => [c, '#' + idColor(i).getHexString(THREE.SRGBColorSpace)]);
@@ -53,7 +54,11 @@ allCabins.forEach((c) => {
 const townWall = director.town.children[0];
 tag(townWall, 'townWall');
 tag(director.tower, 'tower');
-[director.furnace, director.furnaceO].forEach((f) => tagIf(f.userData.barrel, (o) => o.geometry.type === 'CylinderGeometry', 'furnace'));
+[director.furnace, director.furnaceO].forEach((f) => {
+  tagIf(f.userData.barrel, (o) => o.geometry.type === 'CylinderGeometry', 'furnace');
+  // stone struts, fire chamber and logs under the barrel
+  f.children.filter((c) => c !== f.userData.barrel).forEach((c) => tagIf(c, () => true, 'furnaceBase'));
+});
 tag(director.trees, 'tree');
 director.trees.children.forEach((m, i) => i === 0 && catOf.delete(m));
 const furOf = (b) => b.userData.fur;

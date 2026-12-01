@@ -767,21 +767,46 @@ export function makeFirePit() {
 export function makeFurnace() {
   const g = G();
   // Reference T1: a stave bucket that flares towards its molten mouth (height ~1.2x its top
-  // diameter) standing in a low octagonal stone ring with a few raking struts.
+  // diameter) over a glowing fire chamber.
   const S = 0.88;
-  const stone = texMat('stones', { repeat: [4, 1], fallback: 0x6f6068 });
-  g.add(M(new THREE.CylinderGeometry(1.3 * S, 1.5 * S, 0.55, 8), stone, 0, 0.275, 0));
-  const glowMat = basic(0xff8a22);
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + 0.3;
-    const slot = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.26, 0.12), glowMat);
-    slot.position.set(Math.cos(a) * 1.4 * S, 0.28, Math.sin(a) * 1.4 * S);
-    slot.rotation.y = -a + Math.PI / 2;
-    g.add(slot);
-    const strut = M(new THREE.BoxGeometry(0.18, 1.3, 0.18), lam(0x4a3a3e), Math.cos(a + 0.5) * 1.3 * S, 0.62, Math.sin(a + 0.5) * 1.3 * S);
-    strut.rotation.set(Math.sin(a + 0.5) * 0.55, 0, -Math.cos(a + 0.5) * 0.55);
-    g.add(strut);
+  // the hearth stones are lit by the fire inside them, hence the warm emissive
+  const stone = texMat('stones', { repeat: [1, 1], color: 0xc09080, emissive: 0x5a240c, fallback: 0x6f6068, shared: false });
+  const hearth = [];
+  // Reference f0365-f0880: the barrel floats on a wide ring of pillow-shaped stone struts; from the raised
+  // camera the fire chamber inside the ring glows orange around the barrel's foot and through the arched
+  // openings between the stones, with log ends silhouetted in it.
+  const glowMat = basic(0xff7414, { fog: false });
+  const coreMat = basic(0xffb040, { fog: false });
+  const chamber = new THREE.Mesh(new THREE.CylinderGeometry(1.32 * S, 1.36 * S, 0.36, 16), glowMat);
+  chamber.position.y = 0.18;
+  g.add(chamber);
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(0.98 * S, 0.98 * S, 0.02, 16), coreMat);
+  core.position.y = 0.37;
+  g.add(core);
+  const logMat = lam(0x3a2426);
+  for (let i = 0; i < 4; i++) {
+    const log = M(new THREE.CylinderGeometry(0.06, 0.06, 2.3 * S, 6), logMat, 0, 0.4 + (i % 2) * 0.05, 0);
+    log.rotation.set(Math.PI / 2, 0, (i / 4) * Math.PI + 0.2);
+    g.add(log);
   }
+  const course = M(new THREE.CylinderGeometry(1.42 * S, 1.5 * S, 0.2, 16), stone, 0, 0.1, 0);
+  g.add(course);
+  hearth.push(course);
+  const N = 7;
+  const strutGeo = new THREE.SphereGeometry(0.5, 10, 7);
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2 + 0.2;
+    const st = M(strutGeo, stone, Math.cos(a) * 1.4 * S, 0.24, Math.sin(a) * 1.4 * S);
+    st.scale.set(0.9 * S, 0.6, 0.6 * S);
+    st.rotation.y = -a + Math.PI / 2;
+    g.add(st);
+    hearth.push(st);
+  }
+  // Glow follows the furnace's existing heat state: the director hides the molten mouth when a furnace is
+  // smashed or cold, and the chamber and the firelight on the stones go out with it.
+  const lit = new THREE.Color(0xff7414);
+  const litCore = new THREE.Color(0xffb040);
+  const cold = new THREE.Color(0x2a1c20);
   const barrel = G(0, 0.5, 0);
   barrel.scale.setScalar(S);
   g.add(barrel);
@@ -799,6 +824,13 @@ export function makeFurnace() {
   melt2.rotation.x = -Math.PI / 2;
   melt2.position.y = BH + 0.07;
   barrel.add(melt2);
+  const heat = () => {
+    const hot = melt.visible;
+    glowMat.color.copy(hot ? lit : cold);
+    coreMat.color.copy(hot ? litCore : cold);
+    if (stone.emissive) stone.emissive.setHex(hot ? 0x5a240c : 0x000000);
+  };
+  for (const m of [chamber, core, ...hearth]) m.onBeforeRender = heat;
   g.userData = { barrel, melt, melt2, glowMat };
   return g;
 }
@@ -852,7 +884,18 @@ export function makeBigFurnace() {
     w.position.set(Math.cos(a + 0.4) * 2.12, 4.4, Math.sin(a + 0.4) * 2.12);
     w.rotation.y = -(a + 0.4) + Math.PI / 2;
     g.add(w);
+    // fire openings low on the body, between the struts
+    const ao = a + Math.PI / 8;
+    const o = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.55, 0.12), glow);
+    o.position.set(Math.cos(ao) * 2.78, 1.3, Math.sin(ao) * 2.78);
+    o.rotation.y = -ao + Math.PI / 2;
+    o.rotateX(-0.3);
+    g.add(o);
   }
+  const ring = new THREE.Mesh(new THREE.CylinderGeometry(3.45, 3.45, 0.14, 24, 1, true), glow);
+  ring.position.y = 0.92;
+  g.add(ring);
+  g.userData = { glowMat: glow };
   return g;
 }
 
