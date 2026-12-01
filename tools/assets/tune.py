@@ -40,6 +40,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument('run')
 ap.add_argument('--rate', type=float, default=0.8)
 ap.add_argument('--detail', action='store_true', help='also fit the high-frequency detail gain from the spectrum')
+ap.add_argument('--only', default='', help='comma-separated regions to refit; the rest keep their entries')
 args = ap.parse_args()
 score = json.load(open(os.path.join(args.run, 'score.json')))['materials']
 path = os.path.join(HERE, 'tune.json')
@@ -47,7 +48,7 @@ tune = json.load(open(path)) if os.path.exists(path) else {}
 # roof_blue's window mixes roof and snow patches, and per-channel gain oscillates on it; it stays as fitted on v2.
 FROZEN = {'roof_blue'}
 for region, names in TEXTURES.items():
-    if region in FROZEN:
+    if region in FROZEN or (args.only and region not in args.only.split(',')):
         continue
     r = score.get(region)
     if not r or r.get('missing'):
