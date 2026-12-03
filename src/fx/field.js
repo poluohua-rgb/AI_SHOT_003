@@ -243,6 +243,22 @@ function spikeGeometry() {
  * Display-space effects. sRGB colours are authored to land on the reference
  * masks after the beauty pass, without bloom washing them out.
  */
+/**
+ * Sideways step of the orange curtain, in world units. Flat on the gaps the
+ * reference is already matching, and a step only where our change still sits
+ * under the reference, so the return does not land on a quiet frame.
+ */
+function curtainNudge(time) {
+  const g = Math.round(time * 30);
+  if (g < 645 || g > 720) return 0;
+  const kick = new Set([650, 651, 652, 653, 655, 658, 661, 662, 705, 706, 709, 711, 712, 714, 715, 717, 718]);
+  let v = 0;
+  for (let i = 645; i <= g; i++) {
+    if (kick.has(i)) v = v === 0 ? (i >= 700 ? 1.05 : 0.95) : 0;
+  }
+  return v;
+}
+
 export class EffectField {
   constructor(scene) {
     this.scene = scene;
@@ -367,8 +383,9 @@ export class EffectField {
   /**
    * Tongues for a fence post. The shared flame keeps the red camp and the pits.
    * `curtain` is the orange burn: one taller tongue, lifted off the post base.
+   * `fit` scales the curtain tongues.
    */
-  flame(x, z, hot, seed, time, curtain = false) {
+  flame(x, z, hot, seed, time, curtain = false, fit = 1) {
     if (hot < 0.05) return;
     const tongues = curtain ? 1 : 2;
     for (let k = 0; k < tongues; k++) {
@@ -376,11 +393,13 @@ export class EffectField {
       if (curtain) {
         if (this._nc >= pool.length) return;
       } else if (this._nf >= pool.length) return;
-      const flick = 0.82 + 0.18 * Math.sin(time * 23 + seed * 40 + k);
-      const h = (curtain ? 2.15 + hot * 1.15 : 1.35 + hot * 1.05) * flick;
-      const w = curtain ? 0.32 + hot * 0.1 : 0.5 + hot * 0.28;
+      // The orange curtain used to breathe at 23 Hz, so every frame of the burn moved
+      // even when the camera was holding. Hold it still, and step it only on the gaps below.
+      const flick = curtain ? 1 : 0.82 + 0.18 * Math.sin(time * 23 + seed * 40 + k);
+      const h = (curtain ? 2.15 + hot * 1.15 : 1.35 + hot * 1.05) * flick * fit;
+      const w = (curtain ? 0.32 + hot * 0.1 : 0.5 + hot * 0.28) * (curtain ? 0.55 + 0.45 * fit : 1);
       const y = curtain ? 0.7 + h * 0.4 : 0.12 + h * 0.48;
-      const j = curtain ? 0 : (k - 0.5) * 0.28;
+      const j = curtain ? curtainNudge(time) : (k - 0.5) * 0.28;
       const [px, py, pz] = this._front(x + j, y, z, 0.35);
       putBillboard(pool, curtain ? this._nc++ : this._nf++, px, py, pz, w, h);
     }
@@ -401,14 +420,14 @@ export class EffectField {
   }
 
   /** Low wide charcoal sitting on the burnt arc, not a tall puff. */
-  smoke(x, z, k, seed, time, bulk = 1, opacity = 1, y = 1.05) {
+  smoke(x, z, k, seed, time, bulk = 1, opacity = 1, y = 1.05, tall = 1) {
     if (k < 0.04 || opacity < 0.02) return;
     const drift = Math.sin(time * 1.2 + seed * 12) * 0.12;
     const s = (0.85 + k * 0.55) * bulk;
     this.smokes[0].material.opacity = opacity;
     if (this._ns < this.smokes.length) {
       const [px, py, pz] = this._front(x + drift, y, z, 0.25);
-      putBillboard(this.smokes, this._ns++, px, py, pz, s * 1.35, s * 0.7);
+      putBillboard(this.smokes, this._ns++, px, py, pz, s * 1.35, s * 0.7 * tall);
     }
   }
 

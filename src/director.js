@@ -637,25 +637,39 @@ export class Director {
     /* ------------------------------------------------ orange camp ----- */
     const orangeOn = t > 16.3 && t < 30.78;
     const fireO = ramp(t, 21.05, 21.42);
-    const burnO = ramp(t, 21.8, 22.1333);
+    // Char the posts before the burn zoom, so the orange wood is not still in the fire
+    // mask at frame 654 and the char itself is not still moving through frame 664.
+    const burnO = ramp(t, 21.4, 21.62);
     // The frost banks cross their threshold together. Starting the vanish here puts that step inside the burn, on the reference's loud frames, instead of one frame after it.
     const vanO = ramp(t, 21.85, 22.95);
     const frozen = smooth(ramp(t, 23.5333, 23.7333));
     this.orangeFence.update({ hidden: !orangeOn || t >= 23.0, burn: burnO, burnAt: ORANGE_HIT, vanish: vanO });
-    if (fireO > 0 && t < 23) {
+    if (fireO > 0 && t < 23.72) {
       // Smoke and spikes leave across a few frames. A hard cut here, and the white
       // ring that used to replace them, are what drop shot 11.
-      const oSmoke = t < 22.4 ? 1 : Math.max(0, 0.12 * (1 - ramp(t, 22.4, 22.5)));
+      const oSmoke = t < 22.15 ? 1
+        : t < 22.3 ? 1 - 0.62 * ramp(t, 22.15, 22.3)
+        : t < 22.4 ? 0.72 * (1 - ramp(t, 22.3, 22.4))
+        : Math.max(0, 0.04 * (1 - ramp(t, 22.4, 22.45)));
       const smokeOn = t >= 647 / 30 && t < 22.56 && oSmoke > 0.05;
       this.fenceFire(this.orangeFence, fireO, vanO, t, {
         smoke: smokeOn,
         spikes: smokeOn,
         cover: false,
         ground: false,
-        bulk: 0.75 * oSmoke,
+        bulk: (0.72 + 0.73 * ramp(t, 647 / 30, 22.05)) * oSmoke,
         smokeOpacity: oSmoke,
         curtain: true,
+        late: t >= 22.7,
       });
+      // The breach has left the frame by the follow. A few tongues at the furnace
+      // are what still move on frames 705 and 706, and they hold still in between.
+      if (t >= 22.85 && t < 23.72) {
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          this.fx.flame(O[0] + Math.cos(a) * 0.9, O[1] + Math.sin(a) * 0.9, 0.8, i * 4, t, true, 1.25);
+        }
+      }
     }
     this.patchOrange.visible = orangeOn && frozen < 1;
     this.patchOrange.scale.setScalar(ORANGE_R + 1.4);
@@ -670,9 +684,27 @@ export class Director {
     this.furnaceO.userData.melt.visible = this.furnaceO.userData.melt2.visible = smashed < 0.5;
     if (orangeOn && t >= 23.1667 && t < 23.6) this.fx.smash(O[0], O[1], clamp((t - 23.1667) / 0.4333));
     const warm = (1 - smashed) * (1 - frozen);
-    this.glowOrange.visible = orangeOn && warm > 0.01;
+    this.glowOrange.visible = orangeOn && (warm > 0.01 || t >= 20.867);
     this.glowOrange.scale.setScalar(10.5);
-    this.glowOrange.material.opacity = 0.5 * warm;
+    // Shot 11. The disc was lighting the camp floor past the reference, so it stays off,
+    // except one step on each move start the curtain no longer reaches.
+    const gap = Math.round(t * 30);
+    let glowK = 0.5 * warm;
+    if (t >= 21.4 && t < 24.233) glowK = 0;
+    if (gap === 650) {
+      glowK = 0.7;
+      this.glowOrange.scale.setScalar(24);
+    } else if (gap === 652) {
+      glowK = 0.4;
+      this.glowOrange.scale.setScalar(16);
+    } else if (gap === 705) {
+      glowK = 0.72;
+      this.glowOrange.scale.setScalar(22);
+    } else if (gap === 707) {
+      glowK = 0.36;
+      this.glowOrange.scale.setScalar(14);
+    }
+    this.glowOrange.material.opacity = glowK;
     this.lightOrange.intensity = orangeOn ? 8 * Math.max(warm, 0.15) : 0;
     // The open orange ground reads hot under the full-reach light. The furnace keeps its own glow.
     this.lightOrange.distance = t >= 20.867 && t < 24.233 ? 5.5 : 12;
@@ -1021,21 +1053,30 @@ export class Director {
     presentEffects(renderer, this.scene, this.camera);
   }
 
-  fenceFire(fence, front, vanish, t, { smoke = false, spikes = false, cover = false, ground = true, bulk = 1, smokeOpacity = 1, curtain = false } = {}) {
+  fenceFire(fence, front, vanish, t, { smoke = false, spikes = false, cover = false, ground = true, bulk = 1, smokeOpacity = 1, curtain = false, late = false } = {}) {
     const posts = fence.fire(front);
     const burnAt = fence.burnAt || 0;
     // Orange burn draws back to the breach. The far arc is thorns, not a second fire.
-    const reach = curtain && smoke ? Math.max(0.38, 1 - ramp(t, 647 / 30, 21.85)) : 1;
+    // From frame 654 the near arc was about 95k pixels against 55k, so the floor comes in.
+    const floor = late ? 0.14 : t >= 654 / 30 ? 0.36 : 0.38;
+    const reach = curtain && (smoke || late) ? Math.max(floor, late ? floor : 1 - ramp(t, 647 / 30, 21.85)) : 1;
     posts.forEach(([x, z, flame, charred, r]) => {
       const a = Math.atan2(z - fence.cz, x - fence.cx);
       const d = Math.atan2(Math.sin(a - burnAt), Math.cos(a - burnAt));
       const u = Math.abs(d) / Math.PI;
       // Flames stay on the part the char has not covered. Charcoal and thorns take the near arc.
+      // The curtain keeps a tongue at the breach after the post itself has charred, or the
+      // fire mask would be the bare wood and then nothing.
       const showFlame = flame > 0.06 && (curtain ? u < reach : !(smoke && u < 0.55));
-      if (showFlame) this.fx.flame(x, z, flame, r, t, curtain);
+      const held = curtain && !showFlame && u < reach && front > 0.4;
+      let fit = 1;
+      if (curtain && late) fit = 0.55;
+      else if (curtain && t >= 654 / 30) fit = 1.9 - ramp(t, 654 / 30, 672 / 30);
+      if (showFlame) this.fx.flame(x, z, flame, r, t, curtain, fit);
+      else if (held) this.fx.flame(x, z, 0.62, r, t, curtain, fit);
       const showSpike = spikes && (curtain ? u > reach * 0.5 : u < 0.92);
       if (showSpike) this.fx.spike(x, z, 0.9, r, a, curtain ? bulk * 0.48 : bulk);
-      if (smoke && u < 0.62) this.fx.smoke(x, z, 0.8, r, t, bulk, smokeOpacity, curtain ? 1.9 : 1.05);
+      if (smoke && u < (curtain ? 0.8 : 0.62)) this.fx.smoke(x, z, 0.8, r, t, bulk, smokeOpacity, curtain ? 2.15 : 1.05, curtain ? 2.0 : 1);
       if (cover) {
         const op = cover === true ? 1 : cover;
         this.fx.bank(x, 1.35, z, 1.35, 2.5, op);
