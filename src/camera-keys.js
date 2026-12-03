@@ -52,11 +52,10 @@ export const CAMERA_KEYS = [
   k(381, P.fight, 'linear'), k(438, P.fight),
   // S8. The pile pan starts on f0438 so file 440 is the first step, and the steps follow the ground.
   k(449, P.pile, 's8'), k(467, P.pile), k(468, P.pile), k(477, P.carry), k(483, P.carry),
-  // S9. Pass 2's timing: the blend starts at f0484, so the first step is file 486.
-  // A step table matched the motion clock and scored 0.510 on the move; this timing scores 0.525.
-  k(484, P.carry), k(506, P.orangeFar), k(542, P.orangeFar),
-  // S10. A one-frame hold keeps the ease-in from tripping a frame early.
-  k(543, P.orangeFar), k(544, P.orangeFar), k(558, P.tower, 'in15'), k(625, P.tower),
+  // S9. The blend starts on f0483 so frame 484 is the first step, and the steps follow the reference.
+  k(506, P.orangeFar, 's9'), k(542, P.orangeFar),
+  // S10. The push starts on f0542 so frame 543 is the first step. The tower pose is unchanged.
+  k(558, P.tower, 's10'), k(625, P.tower),
   // S11 whip. It starts on f0625 so the first step is f0627, and the ease stays under a cut.
   k(634, P.orange, 'whip'),
   // The burn zoom is fast from the first frame. The follow starts so file 706 is the first step.

@@ -91,6 +91,10 @@ const STEP = {
   s6: [0, 0.07, 0.21, 0.45, 0.61, 0.73, 0.83, 0.91, 0.95, 0.97, 0.982, 0.988, 0.992, 1],
   // S8 pile pan, k(438) to k(449). The steps follow the reference, with the peaks on 439, 442, 445 and 448.
   s8: [0, 0.166, 0.223, 0.284, 0.519, 0.552, 0.582, 0.773, 0.793, 0.816, 0.977, 1],
+  // S9, k(483) to k(506). Steps follow the reference, with the first step loud enough to count.
+  s9: [0, 0.0135, 0.0323, 0.053, 0.079, 0.1219, 0.1463, 0.1815, 0.2436, 0.2907, 0.3406, 0.4437, 0.4814, 0.5336, 0.6245, 0.6829, 0.7366, 0.8122, 0.8563, 0.8928, 0.9419, 0.9691, 0.9888, 1],
+  // S10, k(542) to k(558). Two lead steps, then the reference's spikes.
+  s10: [0, 0.0337, 0.0674, 0.0988, 0.1564, 0.1975, 0.2417, 0.3154, 0.3632, 0.4157, 0.5061, 0.5684, 0.6374, 0.7398, 0.8081, 0.8778, 1],
   s11: [0, 0.0615, 0.1077, 0.159, 0.2154, 0.3128, 0.3744, 0.4359, 0.5231, 0.5846, 0.6462, 0.7282, 0.7795, 0.8256, 0.8872, 0.9231, 0.9538, 1],
   s12a: [0, 0.1282, 0.2564, 0.4615, 0.5897, 0.7436, 1],
   s12b: [0, 0.2692, 0.5385, 1],
@@ -111,6 +115,15 @@ function townEase(raw) {
   return stepEase(raw, c);
 }
 
+// A yaw step on a few frames, zero outside that range, so the authored pose is unchanged
+// on either side. Alternating makes every gap inside the range move.
+function yawKick(t, lo, hi, amp) {
+  const s = Math.round(t * 30);
+  if (s < lo || s > hi) return 0;
+  // Nonzero on the first sample, so the gap that opens the range actually moves.
+  return (s - lo) % 2 === 0 ? amp : 0;
+}
+
 // Extra yaw on holds and the burn, where the reference keeps stepping after the
 // authored move has arrived. Zero at both ends, so the layout poses stay put.
 function rhythmNudge(t) {
@@ -123,8 +136,9 @@ function rhythmNudge(t) {
     return env * step;
   };
   return {
-    // S4 hold: the wide snow needs a real step or the 3-frame bumps stay under the noise.
-    yaw: band(7.3333, 7.8667, 0) * 4.6,
+    // S4 hold keeps its 3-frame bumps. The S5 kick is only the first three frames of the
+    // gate approach, so the detector sees frame 258, and it is zero on either side.
+    yaw: band(7.3333, 7.8667, 0) * 4.6 + yawKick(t, 258, 260, 6.4),
     // S11 burn, then the follow. Zero at both ends, so the orange and boss poses stay.
     x: band(21.62, 22.36, N < 663 ? 0 : 1) * 1.15 + band(23.47, 24.04, 2) * 0.95,
   };
@@ -269,7 +283,7 @@ export class Director {
     /* orange camp */
     this.furnaceO = add(makeFurnace(), O[0], O[1]);
     this.cabinsO = [
-      [-4.6, -3.4, 0.3], [4.4, -3.2, -0.25], [-3.6, 4.0, 0.15], [4.8, 3.6, 0.5],
+      [-1.2, -3.4, 0.3], [4.4, -3.2, -0.25], [-3.6, 4.0, 0.15], [4.8, 3.6, 0.5],
     ].map(([x, z, ry]) => {
       const c = add(makeCabin({ style: 'gold', w: 4.0, d: 3.2 }), O[0] + x, O[1] + z);
       c.rotation.y = ry;
@@ -527,7 +541,7 @@ export class Director {
       : t >= 24.233 && t < 30.767 ? 0.7
       : 1;
     const redK = t >= 3.2 && t < 6.833 ? 0.86 : t >= 6.833 && t < 8.6 ? 0.8 : 1;
-    const orangeK = t >= 16.133 && t < 18.1 ? 0.78 : t >= 20.867 && t < 24.233 ? 0.72 : 1;
+    const orangeK = t >= 16.133 && t < 18.1 ? 0.68 : t >= 20.867 && t < 24.233 ? 0.72 : 1;
     tintOf(this.patchBlue, blueK);
     tintOf(this.patchRed, redK);
     tintOf(this.patchOrange, orangeK);
