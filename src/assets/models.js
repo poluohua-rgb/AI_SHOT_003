@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { hash, clamp } from '../util.js';
+import { hash, clamp, smooth } from '../util.js';
 import { tex } from './textures.js';
 
 export const PAL = {
@@ -249,8 +249,9 @@ export class Fence {
    * open: gate swing 0..1. burn: fire front progress 0..1 (from burnAt, both ways),
    * char: 0..1 how far burnt posts have turned into spikes, vanish: 0..1 spikes sinking away.
    */
-  update({ open = [], burn = 0, burnAt = 0, vanish = 0, hidden = false }) {
-    const key = `${open.map((o) => o.toFixed(3)).join(',')}|${burn.toFixed(3)}|${burnAt}|${vanish.toFixed(3)}|${hidden}`;
+  update({ open = [], burn = 0, burnAt = 0, vanish = 0, hidden = false, slide = null }) {
+    const slideKey = slide ? `${slide.a.toFixed(3)}|${slide.w.toFixed(3)}|${slide.u.toFixed(3)}` : '';
+    const key = `${open.map((o) => o.toFixed(3)).join(',')}|${burn.toFixed(3)}|${burnAt}|${vanish.toFixed(3)}|${hidden}|${slideKey}`;
     if (key === this.state) return;
     this.state = key;
     this.group.visible = !hidden;
@@ -260,6 +261,24 @@ export class Fence {
     this.posts.forEach((p, i) => {
       let x = this.cx + this.r * Math.cos(p.a);
       let z = this.cz + this.r * Math.sin(p.a);
+      // Opening gate: the posts slide along the facet from a two-deep bunch at the
+      // west jamb to a single row. u = 0 is bunched, u = 1 is the closed ring.
+      if (slide && slide.u < 0.999) {
+        const d = angDiff(p.a, slide.a);
+        if (Math.abs(d) < slide.w / 2) {
+          const u = clamp(slide.u);
+          const frac = d / slide.w;
+          const packed = -0.5 + (frac + 0.5) * (0.16 + 0.84 * u);
+          const peek = 1 - smooth(clamp((u - 0.35) / 0.4));
+          const back = i % 2 === 0;
+          // The inner log sits in and a little along the fence so both end-grains show.
+          const ang = slide.a + packed * slide.w + (back ? 0.018 * peek : 0);
+          const depth = peek * (back ? 0.38 : 0);
+          const rr = this.r - depth;
+          x = this.cx + rr * Math.cos(ang);
+          z = this.cz + rr * Math.sin(ang);
+        }
+      }
       this.gates.forEach((gate, gi) => {
         const o = open[gi] || 0;
         if (o <= 0) return;

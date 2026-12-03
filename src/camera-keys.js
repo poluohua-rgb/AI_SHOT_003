@@ -7,7 +7,9 @@ export const FOV = 42;
  * Yaw 0 looks north. The end card is the hard cut at 33 s.
  */
 const P = {
-  open: [-9, -18, 18.5, 26, 16],
+  // Inside the south of the blue ring, west of the hold. The move to frame 16
+  // trucks east and a little forward; the hold itself is unchanged.
+  open: [-8, -15, 20, 20, 16],
   gate: [-6.47, -16.61, 21.07, 21.4, 16],
   fire: [-2.44, -9.47, 17.7, 22, 15.75],
   both: [-6.96, -13.59, 30.5, 52, 0],
@@ -35,7 +37,7 @@ const k = (frame, pose, ease) => [frame / 30, ...pose, ...(ease ? [ease] : [])];
 
 export const CAMERA_KEYS = [
   // S1 chase, pan f0001–f0016, hold to f0058
-  k(0, P.open), k(16, P.gate, 'linear'), k(58, P.gate),
+  k(0, P.open), k(16, P.gate, 's1'), k(58, P.gate),
   // S2 campfire. The reference pan is detected at f0062. Its steps are spiked, not a smooth hump.
   k(61, P.gate), k(72, P.fire, 's2'), k(95, P.fire),
   // S3 both camps. The first step has to land on f0097, and the spikes grow toward the end.

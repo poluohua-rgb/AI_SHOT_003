@@ -39,7 +39,8 @@ const FIGHT_S = 1.55;
 const face = (from, to) => Math.atan2(to[0] - from[0], to[1] - from[1]);
 
 const mainPath = new Path([
-  [0.1, -8.0, -10.8], [0.5, -3.49, -8.11], [0.8, -3.4, -8.2, Math.PI], [2.1, -3.4, -8.2], [2.4, -0.5, -4.5, -0.4], [3.2, -0.5, -4.5],
+  // Inside the ring, hands on the inner face of the north-west gate, sliding east as it closes.
+  [0, -6.5, -6.3, -2.341], [0.47, -3.4, -8.2, -2.749], [0.8, -3.4, -8.2, Math.PI], [2.1, -3.4, -8.2], [2.4, -0.5, -4.5, -0.4], [3.2, -0.5, -4.5],
   [3.65, -3.3, -8.3, -0.75], [6.65, -3.3, -8.3], [6.9, -7.0, -6.6],   [7.05, -8.6, -8.2], [7.7, -13.0, -17.5, face([-13, -17.5], RACK)],
   [8.75, -13.0, -17.5], [9.35, -8.4, -8.8], [9.5, -7.7, -7.4], [9.65, -7.2, -6.8], [9.75, -7.0, -6.6], [10.15, -2.2, -5.4, face([-2.2, -5.4], F)], [11.5, -2.2, -5.4],
   [12.3, 0.4, -7.6, Math.PI], [12.55, 0.4, -7.7], [12.95, -4.6, -6.4, face([-4.6, -6.4], B1)], [14.6, -4.6, -6.4], [14.85, -6.6, -6.2], [15.05, -8.3, -7.9],
@@ -83,6 +84,8 @@ const tempKeys = [[11.6333, -94], [11.6667, -89], [11.8333, -75], [12, -58], [30
 // Per-frame camera steps, each table normalized from the reference's incoming MAD
 // on that move. The length of a table is the frame span of its key pair.
 const STEP = {
+  // S1 chase, k(0) to k(16). Cumulative share of the reference's incoming motion.
+  s1: [0, 0.0565, 0.1113, 0.1628, 0.2442, 0.2964, 0.3455, 0.4259, 0.4797, 0.5304, 0.6144, 0.6694, 0.7252, 0.8131, 0.8709, 0.9314, 1],
   s2: [0, 0.1146, 0.1979, 0.2812, 0.4167, 0.4948, 0.5781, 0.7031, 0.776, 0.8385, 0.9427, 1],
   s3: [0, 0.0729, 0.1215, 0.1741, 0.2591, 0.3158, 0.3725, 0.4696, 0.5304, 0.5911, 0.6923, 0.753, 0.8097, 0.9028, 0.9514, 1],
   s4: [0, 0.0645, 0.1694, 0.2258, 0.2823, 0.371, 0.4194, 0.4677, 0.5484, 0.5968, 0.6532, 0.7339, 0.7823, 0.8306, 0.9113, 0.9597, 1],
@@ -247,7 +250,7 @@ export class Director {
     this.glowOrange = add(makeGroundGlow(0xff8a30), O[0], O[1], 0.05);
 
     /* fences */
-    this.blueFence = new Fence({ cx: 0, cz: 0, r: BLUE_R, band: PAL.blue, gates: [{ a: GATE_A, w: 0.3 }, { a: GATE2_A, w: 0.3 }], seed: 1 });
+    this.blueFence = new Fence({ cx: 0, cz: 0, r: BLUE_R, band: PAL.blue, gates: [{ a: GATE_A, w: 0.3 }, { a: GATE2_A, w: 0.3 }], seed: 1, postH: 1.36 });
     this.redFence = new Fence({ cx: RC[0], cz: RC[1], r: RED_R, band: PAL.red, gates: [{ a: -0.6, w: 0.7 }], seed: 2 });
     this.orangeFence = new Fence({ cx: O[0], cz: O[1], r: ORANGE_R, band: PAL.orange, seed: 3, postH: 1.35 });
     scene.add(this.blueFence.group, this.redFence.group, this.orangeFence.group);
@@ -485,9 +488,13 @@ export class Director {
     const fireZ = F[1] + fireNear * 1.7;
     this.patchBlue.position.set(F[0], 0.02, lerp(fireZ, -0.3, grow));
     this.patchBlue.scale.setScalar(lerp(5.3, 12.2, grow));
+    // The opening gate slides shut along the north-west facet. Later trips still swing the hinged gates.
+    // Pixel gap on the fence tops: ~256 at frame 1, ~170 at 6, ~95 at 9, a sliver at 12, shut at 14.
+    const slideU = kf(t, [[0, 0], [0.167, 0.58], [0.267, 0.72], [0.367, 0.88], [0.46, 1]], linear);
     this.blueFence.update({
       hidden: !campOn,
-      open: [Math.max(1 - smooth(ramp(t, 0.2, 0.6)), pulse(t, 6.6, 9.8, 0.2, 0.25), pulse(t, 14.65, 16.7, 0.2, 0.3)), pulse(t, 18.2, 19.05, 0.2, 0.3)],
+      open: [t < 0.55 ? 0 : Math.max(pulse(t, 6.6, 9.8, 0.2, 0.25), pulse(t, 14.65, 16.7, 0.2, 0.3)), pulse(t, 18.2, 19.05, 0.2, 0.3)],
+      slide: t < 0.48 ? { a: -122 * D2R, w: 0.56, u: slideU } : null,
     });
 
     const fireLevel = t < 10.1 ? 1 : t < 11.3 ? lerp(1, 0.25, ramp(t, 11, 11.3)) + 0.25 * Math.sin(osc * 20) * ramp(t, 10.2, 10.4) : 0;
@@ -707,6 +714,8 @@ export class Director {
     this.glowOrange.material.opacity = glowK;
     this.lightOrange.intensity = orangeOn ? 8 * Math.max(warm, 0.15) : 0;
     // The open orange ground reads hot under the full-reach light. The furnace keeps its own glow.
+    // Distance 5.5 no longer reaches the foreground dirt, which was still a few luma hot;
+    // that dirt is the patch tint. The light stays, so the circle by the furnace does not go out.
     this.lightOrange.distance = t >= 20.867 && t < 24.233 ? 5.5 : 12;
     this.cabinsO.forEach((c, i) => {
       c.visible = orangeOn;
