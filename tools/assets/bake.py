@@ -459,10 +459,10 @@ def pine():
     # The needles show over the lower half of each tier, dark slate under the haze, broken by clumps of snow
     # caught on the branches.
     needles = spectral(n, 171, beta=1.6, fmin=6, fmax=80, stretch=(1, 5))
-    dark = ramp(needles, [(0, H('#56607a')), (0.5, H('#6e7992')), (1, H('#8e98ae'))])
+    dark = ramp(needles, [(0, H('#6e7a94')), (0.5, H('#8590a8')), (1, H('#a2acc1'))])
     rag = (spectral(n, 172, beta=1.8, fmin=4, fmax=24, stretch=(4, 1)) - 0.5) * 0.3
     drips = smoothstep(0.62, 0.8, spectral(n, 175, beta=1.4, fmin=8, fmax=40, stretch=(8, 1))) * 0.2
-    edge = 0.5 + rag + drips
+    edge = 0.6 + rag + drips
     fringe = smoothstep(edge - 0.025, edge + 0.025, v)
     clumps = smoothstep(0.62, 0.72, spectral(n, 176, beta=1.6, fmin=6, fmax=30, stretch=(3, 1)))
     rgb = mix(snow, dark, fringe * (1 - 0.85 * clumps))
