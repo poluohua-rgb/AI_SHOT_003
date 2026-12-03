@@ -512,11 +512,26 @@ export class Director {
     // 20 luma above the reference and flatten it. Keep the barrel's own light, and let it
     // fall off before the open ground. Frames 79 and 406 stay on the wide light.
     const shot10 = t >= 18.1 && t < 20.85;
-    // The dirt reads about 10 luma hot in this shot and matches at frames 79 and 406.
-    // Tint only this shot's patch. The baseline lights stay.
-    const tint = this.patchBlue.material.color;
-    if (!this.patchBlue.userData.tint) this.patchBlue.userData.tint = tint.clone();
-    tint.copy(this.patchBlue.userData.tint).multiplyScalar(shot10 ? 0.82 : 1);
+    // The camp dirt runs hot on the wide and the close views, and matches on the
+    // campfire close-up. Tint only that shot's patch. The baseline lights stay.
+    const tintOf = (mesh, k) => {
+      const c = mesh.material.color;
+      if (!mesh.userData.tint) mesh.userData.tint = c.clone();
+      c.copy(mesh.userData.tint).multiplyScalar(k);
+    };
+    const blueK = t >= 3.2 && t < 6.833 ? 0.86
+      : t >= 8.6 && t < 11.567 ? 0.86
+      : t >= 12.367 && t < 14.633 ? 0.74
+      : t >= 14.633 && t < 16.133 ? 0.84
+      : shot10 ? 0.82
+      : t >= 24.233 && t < 30.767 ? 0.7
+      : 1;
+    const redK = t >= 3.2 && t < 6.833 ? 0.86 : t >= 6.833 && t < 8.6 ? 0.8 : 1;
+    const orangeK = t >= 16.133 && t < 18.1 ? 0.78 : t >= 20.867 && t < 24.233 ? 0.72 : 1;
+    tintOf(this.patchBlue, blueK);
+    tintOf(this.patchRed, redK);
+    tintOf(this.patchOrange, orangeK);
+    tintOf(this.patchEnd, t > 33.8 && t < 37.2 ? 0.84 : 1);
     this.lightBlue.intensity = campOn ? (t < 11.55 ? (byFire ? 0.7 : 3.2) * Math.max(fireLevel, 0.35) : (barrelFill ? 10 : 8) * Math.max(furnaceIn, f2 ? 1 : 0)) : 0;
     this.lightBlue.distance = shot10 ? 2.8 : 12;
     this.lightBlue.position.y = t < 11.55 ? 1.3 : barrelFill ? 1.6 : 2.5;
@@ -645,6 +660,8 @@ export class Director {
     this.glowOrange.scale.setScalar(10.5);
     this.glowOrange.material.opacity = 0.5 * warm;
     this.lightOrange.intensity = orangeOn ? 8 * Math.max(warm, 0.15) : 0;
+    // The open orange ground reads hot under the full-reach light. The furnace keeps its own glow.
+    this.lightOrange.distance = t >= 20.867 && t < 24.233 ? 5.5 : 12;
     this.cabinsO.forEach((c, i) => {
       c.visible = orangeOn;
       c.userData.winMat.color.setRGB(1, 0.83, 0.42).multiplyScalar(lerp(1, 0.25, frozen));
