@@ -22,7 +22,6 @@ const STEP = {
   s12a: [0, 0.1282, 0.2564, 0.4615, 0.5897, 0.7436, 1],
   s12b: [0, 0.2692, 0.5385, 1],
   s12c: [0, 0.0796, 0.1681, 0.3097, 0.4159, 0.531, 0.708, 0.8319, 0.9646, 1],
-  s9: [0, 0.0247, 0.0731, 0.1005, 0.1301, 0.2007, 0.2252, 0.2672, 0.3378, 0.3918, 0.4458, 0.5493, 0.5743, 0.6139, 0.6921, 0.7321, 0.7717, 0.8357, 0.863, 0.8871, 0.9307, 0.9547, 0.975, 1],
   town: [0, 0.05, 0.11, 0.18, 0.25, 0.28, 0.31, 0.34, 0.37, 0.46, 0.57, 0.69, 0.81, 0.92, 1],
 };
 
@@ -223,7 +222,9 @@ function place(id, t, reared) {
     return { cx: round(p[0]), cy: round(p[1]) };
   }
   if (id === 'furnace') {
-    const p = project(world.F[0], 1.2, world.F[1]);
+    // The reference mark is the molten mouth (barrel group y=0.5, scale 0.88, height 2.3),
+    // not the foot at y=1.2. Fitting the foot lifted the barrel off the mark.
+    const p = project(world.F[0], 0.5 + 2.3 * 0.88, world.F[1]);
     return { cx: round(p[0]), cy: round(p[1]) };
   }
   const height = H[id] * (reared && id.startsWith('bear') ? 1.85 : 1);

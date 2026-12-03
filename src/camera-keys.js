@@ -19,7 +19,11 @@ const P = {
   pile: [-7.7, -13.9, 24.5, 46, 0],
   carry: [-8.3, -11.9, 19, 46, 0],
   orangeFar: [7.5, -18, 27, 48, 0],
-  tower: [2.2, -12.6, 30.2, 41, 0],
+  // The reference mark is the furnace mouth and the tower gun. Pitch 41 put the
+  // furnace foot on that mark and lifted both off it. Pass 2 was
+  // [2.71, -13.94, 30.2, 45], mouth 2.7% low. This keeps the mouth, the gun
+  // and the bear inside 2%.
+  tower: [2.7, -13.9, 30.4, 44.75, 0],
   orange: [18, -25, 40, 40, 0],
   orangeIn: [17.8, -21.3, 23.5, 40, 0],
   boss: [2.54, -13.11, 29.6, 35, 0],
@@ -48,8 +52,9 @@ export const CAMERA_KEYS = [
   k(381, P.fight, 'linear'), k(438, P.fight),
   // S8 wood pile f0439–f0449, hold, small pan f0468–f0477
   k(439, P.fight), k(449, P.pile), k(467, P.pile), k(468, P.pile),   k(477, P.carry), k(483, P.carry),
-  // S9. The move begins on f0483 so file 485 is the first step, and the steps follow the reference.
-  k(506, P.orangeFar, 's9'), k(542, P.orangeFar),
+  // S9. Pass 2's timing: the blend starts at f0484, so the first step is file 486.
+  // A step table matched the motion clock and scored 0.510 on the move; this timing scores 0.525.
+  k(484, P.carry), k(506, P.orangeFar), k(542, P.orangeFar),
   // S10. A one-frame hold keeps the ease-in from tripping a frame early.
   k(543, P.orangeFar), k(544, P.orangeFar), k(558, P.tower, 'in15'), k(625, P.tower),
   // S11 whip. It starts on f0625 so the first step is f0627, and the ease stays under a cut.
