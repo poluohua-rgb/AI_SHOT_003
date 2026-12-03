@@ -91,7 +91,9 @@ const STEP = {
   s4: [0, 0.0645, 0.1694, 0.2258, 0.2823, 0.371, 0.4194, 0.4677, 0.5484, 0.5968, 0.6532, 0.7339, 0.7823, 0.8306, 0.9113, 0.9597, 1],
   s5a: [0, 0.0374, 0.0981, 0.1449, 0.1916, 0.2523, 0.285, 0.3178, 0.3645, 0.3925, 0.4159, 0.4533, 0.4813, 0.5093, 0.5561, 0.5841, 0.6121, 0.6589, 0.6916, 0.7243, 0.7757, 0.8084, 0.8411, 0.9019, 0.9346, 0.9673, 1],
   s5b: [0, 0.0915, 0.1479, 0.2042, 0.2958, 0.3451, 0.4014, 0.5, 0.5634, 0.6268, 0.7465, 0.8169, 0.8873, 1],
-  s6: [0, 0.07, 0.21, 0.45, 0.61, 0.73, 0.83, 0.91, 0.95, 0.97, 0.982, 0.988, 0.992, 1],
+  // First step has to clear the shot's own cut (about 12). 0.07 landed at 10.5 and the
+  // detector started a frame late. The second step stays loud so the window does not split.
+  s6: [0, 0.12, 0.24, 0.45, 0.61, 0.73, 0.83, 0.91, 0.95, 0.97, 0.982, 0.988, 0.992, 1],
   // S8 pile pan, k(438) to k(449). The steps follow the reference, with the peaks on 439, 442, 445 and 448.
   s8: [0, 0.166, 0.223, 0.284, 0.519, 0.552, 0.582, 0.773, 0.793, 0.816, 0.977, 1],
   // S9, k(483) to k(506). Steps follow the reference, with the first step loud enough to count.
@@ -141,7 +143,7 @@ function rhythmNudge(t) {
   return {
     // S4 hold keeps its 3-frame bumps. The S5 kick is only the first three frames of the
     // gate approach, so the detector sees frame 258, and it is zero on either side.
-    yaw: band(7.3333, 7.8667, 0) * 4.6 + yawKick(t, 258, 260, 6.4),
+    yaw: band(7.3333, 7.8667, 0) * 4.6 + yawKick(t, 258, 260, 6.4) + yawKick(t, 650, 650, 1.6),
     // S11 burn, then the follow. Zero at both ends, so the orange and boss poses stay.
     x: band(21.62, 22.36, N < 663 ? 0 : 1) * 1.15 + band(23.47, 24.04, 2) * 0.95,
   };
@@ -321,6 +323,26 @@ export class Director {
 
     /* characters */
     this.main = add(makeSurvivor({ beard: true, scale: 1.0 }));
+    // Frame 75 fills the coat without a lamp: a light in this Three version reaches every
+    // mesh in its cone, and the fence behind him was in that cone. The term is on his
+    // materials only, so the snow and the posts stay put.
+    this.coatLift = [];
+    this.main.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      const m = o.material.clone();
+      o.material = m;
+      m.onBeforeCompile = (shader) => {
+        shader.uniforms.uCoatLift = { value: 0 };
+        m.userData.uCoatLift = shader.uniforms.uCoatLift;
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nuniform float uCoatLift;')
+          .replace(
+            '#include <opaque_fragment>',
+            'outgoingLight += diffuseColor.rgb * vec3(2.55, 1.64, 1.03) * uCoatLift;\n#include <opaque_fragment>',
+          );
+      };
+      this.coatLift.push(m);
+    });
     this.h1 = add(makeSurvivor({ scale: 0.82 }));
     this.h2 = add(makeSurvivor({ scale: 0.82 }));
     this.red = add(makeSurvivor({ color: PAL.parkaRed, scale: 0.95, legs: 0x5a2a2a }));
@@ -594,8 +616,10 @@ export class Director {
     if (mouthCore) mouthCore.color.setHex(0xff9a28);
     if (campOn) {
       if (t < 11.3) {
-        // The close-up slides this sprite onto the chief, and the additive disc turns the coat pink.
-        const near = 1 - 0.5 * fireNear;
+        // Shrink the disc only while the close-up lays it on the coat. The pull-out
+        // (shot 3, from file 97) keeps the full glow.
+        const onCoat = t >= 2.15 && t < 3.2 && fireNear > 0.35;
+        const near = onCoat ? 1 - 0.5 * fireNear : 1;
         glow.add(F[0], 0.8, fireZ, (3.4 * fireLevel + 0.6) * near, 0xff8a2a, 0.75);
       }
       else if (t < 11.55) glow.add(F[0], 0.5, F[1], 1.05, 0xff8a2a, 0.42);
@@ -792,14 +816,16 @@ export class Director {
     this.main.scale.setScalar(1 + (FIGHT_S - 1) * fightUp);
     this.main.setCarry(carryMain);
     // Cool daylight on his back at the fence. The campfire is behind him and leaves the parka at #2b4364.
-    // Frame 75: the glow sprite is scaled off the coat, and the cloth is about 60 luma under the
-    // reference. A warm-white lamp on him lands the blue cloth on that hazy light blue. A cool lamp
-    // pushes it bluer than the window.
+    this.lightFill.color.setHex(0xd5deea);
+    this.lightFill.distance = 7;
+    this.lightFill.intensity = t > 0.7 && t < 2.15 ? 7 : 0;
+    this.lightFill.position.set(ms.x + 0.4, 1.8, ms.z + 1.6);
+    // Frame 75. Without the glow on the cloth the coat is about 60 luma under the reference.
+    // Warm-white on his materials only. A cool term pushes the blue cloth past the window.
     const coatClose = t >= 2.40 && t < 2.55;
-    this.lightFill.color.setHex(coatClose ? 0xffdcb0 : 0xd5deea);
-    this.lightFill.distance = coatClose ? 2.2 : 7;
-    this.lightFill.intensity = coatClose ? 7 : (t > 0.7 && t < 2.15 ? 7 : 0);
-    this.lightFill.position.set(coatClose ? ms.x + 0.15 : ms.x + 0.4, coatClose ? 1.25 : 1.8, coatClose ? ms.z + 0.85 : ms.z + 1.6);
+    for (const m of this.coatLift) {
+      if (m.userData.uCoatLift) m.userData.uCoatLift.value = coatClose ? 1 : 0;
+    }
     const helpersOn = peopleOn && t >= 11.96;
     const hs = [];
     [[this.h1, h1Path], [this.h2, h2Path]].forEach(([h, path], i) => {

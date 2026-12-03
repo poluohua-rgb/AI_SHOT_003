@@ -51,7 +51,7 @@ export const CAMERA_KEYS = [
   // S5. The gate close-up is the whole span to file 287, not a 5-frame punch, and file 286 sits on that pose.
   // File 286 is the gate pose itself: the key is one frame earlier so that file lands on it.
   k(259, P.loot), k(285, [-7.2, -10.5, 17, 40, 0], 's5a'), k(298, P.home, 's5b'), k(346, P.home),
-  // S6 furnace reveal. First step is file 348, the peak is file 350, and it is quiet by file 360.
+  // S6 furnace reveal. The first step is file 348 (gap 347). The peak is file 350, and it is quiet by file 360.
   k(359, P.wide, 's6'), k(370, P.wide),
   // S7 one continuous zoom. It starts on f0370 so the first detected frame lands on the reference's f0371.
   k(381, P.fight, 'linear'), k(438, P.fight),
@@ -63,7 +63,8 @@ export const CAMERA_KEYS = [
   k(558, P.tower, 's10'), k(625, P.tower),
   // S11 whip. It starts on f0625 so the first step is f0627, and the ease stays under a cut.
   k(634, P.orange, 'whip'),
-  // The burn zoom is fast from the first frame. The follow starts so file 706 is the first step.
+  // The burn zoom stays a four-frame push. A one-frame yaw at 650 is what puts the
+  // first step over the shot's own cut; stretching the push dropped the middle step under it.
   k(650, P.orange), k(654, [17.92, -23.5, 33.2, 40, 0], 'linear'), k(675, P.orangeIn, 'linear'),
   k(704, P.orangeIn), k(721, [14.6, -20.4, 28, 38, 0], 's11'),
   // By file 0731 the blue camp is in the lower left and the bear is smaller, higher up.
