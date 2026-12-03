@@ -17,18 +17,21 @@ const P = {
   back: [-7.5, -12.5, 20, 46, 0],
   home: [-2.41, -9.28, 20.07, 43, 0],
   wide: [0, -3.4, 38, 37, 0],
-  fight: [-4.6, -11.9, 24.5, 33, 0],
+  // The barrel mouth sits on the reference disc (about 90% across, 86% down).
+  // Pitch 33 left it under the thermometer, 14% high.
+  fight: [-4.7, -13.2, 24.5, 36, 6],
   pile: [-7.7, -13.9, 24.5, 46, 0],
   carry: [-8.3, -11.9, 19, 46, 0],
   orangeFar: [7.5, -18, 27, 48, 0],
-  // The reference mark is the furnace mouth and the tower gun. Pitch 41 put the
-  // furnace foot on that mark and lifted both off it. Pass 2 was
-  // [2.71, -13.94, 30.2, 45], mouth 2.7% low. This keeps the mouth, the gun
-  // and the bear inside 2%.
+  // The mouth disc on the reference sits about 6% higher than this. Lifting the
+  // camera onto it moved the tower with the barrel and cost the shot 0.03 SSIM,
+  // so the tower aim stays.
   tower: [2.7, -13.9, 30.4, 44.75, 0],
   orange: [18, -25, 40, 40, 0],
   orangeIn: [17.8, -21.3, 23.5, 40, 0],
-  boss: [2.54, -13.11, 29.6, 35, 0],
+  // Mouth disc on the reference is about 33% across and 74% down. The old aim
+  // left the barrel 3% to the left of it.
+  boss: [2.2, -12.9, 29.6, 36.5, 0],
   town: [0, -0.4, 84, 44, 0],
   end: [400, 0, 50, 78, 0],
   end2: [400, 0, 48, 78, 0],

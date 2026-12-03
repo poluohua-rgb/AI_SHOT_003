@@ -2,11 +2,12 @@
  * Display-space grade. Times are reference seconds.
  * [time, contrast, saturation, shadowR, shadowG, shadowB, highR, highG, highB, vignette]
  * The keys follow the original two-key curve at half-second steps, so a wide shot
- * renders as before. Highlight is raised only inside the close shots.
+ * renders as before. Highlight is raised inside the close shots, and eased on the
+ * opening, where the same snow reads brighter than the later shots.
  */
 export const GRADE_KEYS = [
-  [0.0000, 1.1800, 1.0000, 0.9600, 0.9700, 0.9900, 1.0000, 1.0100, 1.0300, 0.0800],
-  [0.5000, 1.1799, 1.0000, 0.9600, 0.9700, 0.9900, 1.0000, 1.0100, 1.0300, 0.0800],
+  [0.0000, 1.1800, 1.0000, 0.9600, 0.9700, 0.9900, 0.9850, 0.9950, 1.0150, 0.0800],
+  [0.5000, 1.1799, 1.0000, 0.9600, 0.9700, 0.9900, 0.9850, 0.9950, 1.0150, 0.0800],
   [1.0000, 1.1795, 0.9999, 0.9601, 0.9701, 0.9901, 1.0000, 1.0100, 1.0299, 0.0799],
   [1.5000, 1.1789, 0.9999, 0.9601, 0.9701, 0.9902, 1.0000, 1.0099, 1.0298, 0.0798],
   [2.0000, 1.1781, 0.9998, 0.9602, 0.9702, 0.9903, 1.0000, 1.0099, 1.0297, 0.0796],

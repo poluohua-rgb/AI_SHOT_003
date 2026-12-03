@@ -241,6 +241,30 @@ export class Director {
 
     /* ground patches + firelight */
     this.patchBlue = add(makePatch(), F[0], F[1], 0.02);
+    // Dirt-only warm pool. A real light also hits the coats, and the barrel sits on the
+    // right of the fight frame, so the pool is painted on the patch, west of the barrel,
+    // where the reference's firelit ground is.
+    {
+      const mat = this.patchBlue.material;
+      mat.customProgramCacheKey = () => 'hearth-pool';
+      mat.onBeforeCompile = (shader) => {
+        shader.uniforms.uHearth = { value: 0 };
+        mat.userData.hearthUniform = shader.uniforms.uHearth;
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vHearthWorld;')
+          .replace('#include <project_vertex>', '#include <project_vertex>\nvHearthWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vHearthWorld;\nuniform float uHearth;')
+          .replace('#include <opaque_fragment>', `
+            if (uHearth > 0.001) {
+              vec2 q = vHearthWorld.xz - vec2(-1.8, -5.0);
+              float r = length(q * vec2(0.42, 0.50));
+              float k = uHearth * (1.0 - smoothstep(0.15, 1.15, r));
+              outgoingLight += vec3(0.40, 0.15, 0.05) * k;
+            }
+            #include <opaque_fragment>`);
+      };
+    }
     this.patchRed = add(makePatch(), RF[0], RF[1], 0.021);
     this.patchOrange = add(makePatch(), O[0], O[1], 0.022);
     this.patchTown = add(makePatch(), 0, 0, 0.023);
@@ -550,6 +574,11 @@ export class Director {
     const redK = t >= 3.2 && t < 6.833 ? 0.86 : t >= 6.833 && t < 8.6 ? 0.8 : 1;
     const orangeK = t >= 16.133 && t < 18.1 ? 0.68 : t >= 20.867 && t < 24.233 ? 0.72 : 1;
     tintOf(this.patchBlue, blueK);
+    const hearthU = this.patchBlue.material.userData.hearthUniform;
+    if (hearthU) {
+      const fightPool = t >= 12.367 && t < 14.633;
+      hearthU.value = fightPool ? 0.9 : 0;
+    }
     tintOf(this.patchRed, redK);
     tintOf(this.patchOrange, orangeK);
     tintOf(this.patchEnd, t > 33.8 && t < 37.2 ? 0.84 : 1);
