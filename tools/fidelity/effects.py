@@ -139,6 +139,36 @@ def box_of(m):
     return [int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1]
 
 
+def gray_small(img):
+    """Same luma the film scorer uses: bilinear 180×225, Rec.709 weights."""
+    small = Image.fromarray(img).resize((180, 225), Image.BILINEAR)
+    arr = np.asarray(small).astype(np.float64)
+    return 0.2126 * arr[:, :, 0] + 0.7152 * arr[:, :, 1] + 0.0722 * arr[:, :, 2]
+
+
+def ssim_global(a, b):
+    C1 = (0.01 * 255) ** 2
+    C2 = (0.03 * 255) ** 2
+    mu_a, mu_b = a.mean(), b.mean()
+    va, vb = a.var(), b.var()
+    cov = ((a - mu_a) * (b - mu_b)).mean()
+    return float((2 * mu_a * mu_b + C1) * (2 * cov + C2) / ((mu_a ** 2 + mu_b ** 2 + C1) * (va + vb + C2)))
+
+
+def window_ssim(effect, ref_dir, ours_dir):
+    """Mean SSIM against the reference over the effect's own frames."""
+    vals = []
+    for gap in range(effect['f0'], effect['f1'] + 1):
+        ref = load(ref_dir, gap)
+        our = load(ours_dir, gap)
+        if ref is None or our is None:
+            continue
+        vals.append(ssim_global(gray_small(ref), gray_small(our)))
+    if not vals:
+        return None
+    return round(float(np.mean(vals)), 4)
+
+
 def mean_color(a, m):
     if not m.any():
         return None
@@ -167,7 +197,7 @@ def effect_mask(kind, img, base_img=None):
     return m
 
 
-def score_effect(effect, ref_dir, ours_dir, noshield_dir=None):
+def score_effect(effect, ref_dir, ours_dir, noshield_dir=None, fxoff_dir=None):
     kind, thresh = effect['kind'], effect['thresh']
     base_gap = effect.get('base')
     ref_base = load(ref_dir, base_gap) if base_gap is not None else None
@@ -224,7 +254,7 @@ def score_effect(effect, ref_dir, ours_dir, noshield_dir=None):
 
     onset = None if ref_on[0] is None or our_on[0] is None else our_on[0] - ref_on[0]
     end = None if ref_on[1] is None or our_on[1] is None else our_on[1] - ref_on[1]
-    return {
+    row = {
         'id': effect['id'],
         'kind': kind,
         'window': [effect['f0'], effect['f1']],
@@ -238,6 +268,19 @@ def score_effect(effect, ref_dir, ours_dir, noshield_dir=None):
         'missing_ours': our_on[0] is None,
         'missing_ref': ref_on[0] is None,
     }
+    if fxoff_dir:
+        on = window_ssim(effect, ref_dir, ours_dir)
+        off = window_ssim(effect, ref_dir, fxoff_dir)
+        # An effect may stay only when it does not lower SSIM against the reference.
+        delta = None if on is None or off is None else round(on - off, 4)
+        row['ssim'] = {
+            'on': on,
+            'off': off,
+            'delta': delta,
+            'fail': delta is not None and delta < -1e-4,
+            'frames': None if on is None else 'scored',
+        }
+    return row
 
 
 def main():
@@ -245,9 +288,10 @@ def main():
     ap.add_argument('--ref', default='/tmp/ref/frames')
     ap.add_argument('--ours', default='out/frames')
     ap.add_argument('--noshield', default='')
+    ap.add_argument('--fxoff', default='', help='same frames rendered with ?fxoff=1')
     ap.add_argument('--out', default='')
     args = ap.parse_args()
-    report = [score_effect(e, args.ref, args.ours, args.noshield or None) for e in EFFECTS]
+    report = [score_effect(e, args.ref, args.ours, args.noshield or None, args.fxoff or None) for e in EFFECTS]
     text = json.dumps({'effects': report}, indent=2)
     if args.out:
         out = Path(args.out)
@@ -259,9 +303,18 @@ def main():
     for r in report:
         oe = r['onset_frame']['err']
         ee = r['end_frame']['err']
+        ssim = r.get('ssim')
+        flag = ''
+        if ssim and ssim['delta'] is not None:
+            flag = f" ssim {ssim['on']} vs off {ssim['off']} ({ssim['delta']:+})"
+            if ssim['fail']:
+                flag += ' FAIL'
         print(f"{r['id']:16} onset {oe} end {ee} iou {r['iou_mean']} "
               f"area {r['extent_area']['ref']}->{r['extent_area']['ours']} "
-              f"dE {r['color_distance']} miss {r['missing_ours']}")
+              f"dE {r['color_distance']} miss {r['missing_ours']}{flag}")
+    if args.fxoff:
+        failed = [r['id'] for r in report if r.get('ssim', {}).get('fail')]
+        print('ssim below fxoff:', ', '.join(failed) if failed else 'none')
 
 
 if __name__ == '__main__':

@@ -577,12 +577,17 @@ export class Director {
     this.lightRedFence.intensity = redOn && t < 5.8 ? 7 * redFlick : 0;
     this.rack.visible = redOn;
     this.rack.userData.logs.forEach((l, i) => (l.visible = t < 7.9 + i * 0.15));
-    if (fireR > 0 && t < 5.3) this.fenceFire(this.redFence, fireR, vanR, t, {
-      smoke: t >= 4.4 && t < 4.733,
-      spikes: t >= 4.4 && t < 4.733,
-      cover: t >= 4.733 && t < 5.15,
-      bulk: 0.56,
-    });
+    if (fireR > 0 && t < 5.3) {
+      // Smoke ends on the reference frame. A faint frost card keeps the charred
+      // fence from flashing white, then thickens along the reference climb.
+      const coverOp = t >= 4.733 && t < 5.15 ? 0.18 + 0.04 * smooth(ramp(t, 4.96, 5.10)) : 0;
+      this.fenceFire(this.redFence, fireR, vanR, t, {
+        smoke: t >= 4.4 && t < 4.733,
+        spikes: t >= 4.4 && t < 4.733,
+        cover: coverOp,
+        bulk: 0.56,
+      });
+    }
 
     /* ------------------------------------------------ orange camp ----- */
     const orangeOn = t > 16.3 && t < 30.78;
@@ -592,12 +597,19 @@ export class Director {
     const vanO = ramp(t, 21.85, 22.95);
     const frozen = smooth(ramp(t, 23.5333, 23.7333));
     this.orangeFence.update({ hidden: !orangeOn || t >= 23.0, burn: burnO, burnAt: ORANGE_HIT, vanish: vanO });
-    if (fireO > 0 && t < 23) this.fenceFire(this.orangeFence, fireO, vanO, t, {
-      smoke: t >= 21.5667 && t < 22.4,
-      spikes: t >= 21.5667 && t < 22.4,
-      cover: t >= 22.4 && t < 22.7,
-      bulk: 0.75,
-    });
+    if (fireO > 0 && t < 23) {
+      // Smoke and spikes leave across a few frames. A hard cut here, and the white
+      // ring that used to replace them, are what drop shot 11.
+      const oSmoke = t < 22.4 ? 1 : Math.max(0, 0.12 * (1 - ramp(t, 22.4, 22.5)));
+      this.fenceFire(this.orangeFence, fireO, vanO, t, {
+        smoke: t >= 21.5667 && t < 22.56 && oSmoke > 0.05,
+        spikes: t >= 21.5667 && t < 22.56 && oSmoke > 0.05,
+        cover: false,
+        ground: false,
+        bulk: 0.75 * oSmoke,
+        smokeOpacity: oSmoke,
+      });
+    }
     this.patchOrange.visible = orangeOn && frozen < 1;
     this.patchOrange.scale.setScalar(ORANGE_R + 1.4);
     this.patchOrange.material.opacity = 1 - frozen;
@@ -893,22 +905,12 @@ export class Director {
     this.glowTown.material.opacity = 0.5 * groundK;
     this.trees.visible = !endCard;
     if (townOn) {
-      // One wide wash from frame 929. It grows through the zoom and holds past frame 960.
-      const g = ramp(t, 30.9667, 31.30);
-      const fade = 1 - smooth(ramp(t, 32.05, 32.3));
-      if (t >= 30.9667 && fade > 0.02) {
-        const decay = 1 - 0.48 * smooth(ramp(t, 31.36, 31.75));
-        const s = fade * decay * (0.20 + 0.80 * g);
-        // Centred on the town and tall enough to reach the snow below it.
-        this.fx.bank(-2, 2.2, 0, 48 * s * 0.892, 46 * s * 0.892);
-        const wallK = smooth(ramp(t, 31.15, 31.45));
-        if (wallK > 0.05) {
-          for (let i = 0; i < 8; i++) {
-            const a = (i / 8) * Math.PI * 2 + 0.4;
-            this.fx.bank(Math.cos(a) * 15, 2.4, Math.sin(a) * 15, 12 * wallK * fade * 0.892, 8 * wallK * fade * 0.892);
-          }
-        }
-      }
+      // Grows while the zoom is still louder than ours, holds through file 940,
+      // and is gone by file 964. A hard white card on file 931 was the pop.
+      const rise = smooth(ramp(t, 30.84, 31.00));
+      const fall = 1 - smooth(ramp(t, 31.46, 32.02));
+      const k = rise * fall;
+      if (k > 0.03) this.fx.haze(-1.5, 4.2, -1.2, 60, 52, 0.78 * k);
     }
     // quick dust when the camp becomes the town
     const dust = pulse(t, 30.78, 31.05, 0.08, 0.05);
@@ -962,7 +964,7 @@ export class Director {
     presentEffects(renderer, this.scene, this.camera);
   }
 
-  fenceFire(fence, front, vanish, t, { smoke = false, spikes = false, cover = false, bulk = 1 } = {}) {
+  fenceFire(fence, front, vanish, t, { smoke = false, spikes = false, cover = false, ground = true, bulk = 1, smokeOpacity = 1 } = {}) {
     const posts = fence.fire(front);
     const burnAt = fence.burnAt || 0;
     posts.forEach(([x, z, flame, charred, r]) => {
@@ -972,9 +974,12 @@ export class Director {
       // Flames stay on the part the char has not covered. Charcoal and thorns take the near arc.
       if (flame > 0.06 && !(smoke && u < 0.55)) this.fx.flame(x, z, flame, r, t);
       if (spikes && u < 0.92) this.fx.spike(x, z, 0.9, r, a, bulk);
-      if (smoke && u < 0.62) this.fx.smoke(x, z, 0.8, r, t, bulk);
-      if (cover) this.fx.bank(x, 1.35, z, 1.35, 2.5);
-      if (vanish > 0.35 && charred > 0.25) this.fx.mist(x, z, vanish * (1 - vanish * 0.4), r);
+      if (smoke && u < 0.62) this.fx.smoke(x, z, 0.8, r, t, bulk, smokeOpacity);
+      if (cover) {
+        const op = cover === true ? 1 : cover;
+        this.fx.bank(x, 1.35, z, 1.35, 2.5, op);
+      }
+      if (ground && vanish > 0.35 && charred > 0.25) this.fx.mist(x, z, vanish * (1 - vanish * 0.4), r);
     });
   }
 

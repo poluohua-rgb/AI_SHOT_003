@@ -74,6 +74,25 @@ function smokeTexture() {
   });
 }
 
+/** Soft town veil. Flat through the middle so the furnace and houses stay readable. */
+function fogTexture() {
+  return canvasTex(128, 128, (data, w, h) => {
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const u = (x - 64) / 62;
+        const v = (y - 64) / 62;
+        const d = Math.sqrt(u * u + v * v);
+        const a = d >= 1 ? 0 : d < 0.78 ? 1 : Math.pow((1 - d) / 0.22, 1.35);
+        const i = (y * w + x) * 4;
+        data[i] = 232;
+        data[i + 1] = 238;
+        data[i + 2] = 246;
+        data[i + 3] = Math.round(a * 255);
+      }
+    }
+  });
+}
+
 /** Frost wash. Opaque centre so it clears lum > 232 over brown ground, not only over snow. */
 function frostTexture() {
   return canvasTex(128, 128, (data, w, h) => {
@@ -204,6 +223,7 @@ export class EffectField {
     this.discs = pool(scene, basic(hotDiscTexture(), 0xffffff), 4, 5);
     this.aura = pool(scene, basic(discTexture(), 0xf4f6fb), 1, 2)[0];
     this.aura.material = basic(discTexture(), 0xf7f8fc, 0.42);
+    this.hazeCard = pool(scene, basic(fogTexture(), 0xffffff), 1, 4)[0];
 
     this.spikes = tag(new THREE.InstancedMesh(
       spikeGeometry(),
@@ -292,6 +312,9 @@ export class EffectField {
     this.camera = camera;
     if (camera) _camPos.copy(camera.position);
     this._nf = this._ns = this._nr = this._nk = this._nm = this._np = this._nd = 0;
+    if (this.frosts.length) this.frosts[0].material.opacity = 1;
+    if (this.smokes.length) this.smokes[0].material.opacity = 1;
+    if (this.hazeCard) this.hazeCard.visible = false;
     this.shards.count = 0;
     this.beamOrange.visible = this.beamWhite.visible = false;
     this.aura.visible = false;
@@ -324,11 +347,26 @@ export class EffectField {
     }
   }
 
+  /** Soft camera-facing veil. One card, so its opacity is its own. */
+  haze(x, y, z, sx, sy, opacity, color = 0xffffff) {
+    const m = this.hazeCard;
+    if (!m || opacity < 0.02) return;
+    const [px, py, pz] = this._front(x, y, z, 0.8);
+    m.visible = true;
+    m.position.set(px, py, pz);
+    m.up.set(0, 1, 0);
+    m.lookAt(_camPos);
+    m.scale.set(Math.max(0.04, sx), Math.max(0.04, sy), 1);
+    m.material.opacity = opacity;
+    m.material.color.setHex(color);
+  }
+
   /** Low wide charcoal sitting on the burnt arc, not a tall puff. */
-  smoke(x, z, k, seed, time, bulk = 1) {
-    if (k < 0.04) return;
+  smoke(x, z, k, seed, time, bulk = 1, opacity = 1) {
+    if (k < 0.04 || opacity < 0.02) return;
     const drift = Math.sin(time * 1.2 + seed * 12) * 0.12;
     const s = (0.85 + k * 0.55) * bulk;
+    this.smokes[0].material.opacity = opacity;
     if (this._ns < this.smokes.length) {
       const [px, py, pz] = this._front(x + drift, 1.05, z, 0.25);
       putBillboard(this.smokes, this._ns++, px, py, pz, s * 1.35, s * 0.7);
@@ -427,9 +465,11 @@ export class EffectField {
   }
 
   /** A camera-facing frost card. Counts toward the frost mask even over dark ground. */
-  bank(x, y, z, sx, sy) {
-    if (this._nr >= this.frosts.length) return;
+  bank(x, y, z, sx, sy, opacity = 1) {
+    if (this._nr >= this.frosts.length || opacity < 0.004) return;
     const [px, py, pz] = this._front(x, y, z, 0.4);
+    // One material is shared, so every frost card this frame takes this opacity.
+    this.frosts[0].material.opacity = opacity;
     putBillboard(this.frosts, this._nr++, px, py, pz, sx, sy);
   }
 
