@@ -74,6 +74,35 @@ function smokeTexture() {
   });
 }
 
+/**
+ * Orange-fence curtain. Deep red through the body, no pale base and no white cap:
+ * those two were painting the posts peach and pulling the burn below effects-off.
+ */
+function curtainTexture() {
+  return canvasTex(48, 160, (data, w, h) => {
+    for (let y = 0; y < h; y++) {
+      const v = y / (h - 1);
+      const half = 0.18 + Math.pow(v, 0.85) * 0.36;
+      for (let x = 0; x < w; x++) {
+        const u = (x / (w - 1)) * 2 - 1;
+        const nx = Math.abs(u) / half;
+        let a = 0;
+        if (nx < 1) a = Math.pow(1 - nx, 1.25);
+        if (v < 0.16) a *= v / 0.16;
+        let r = 168, g = 42, b = 28;
+        if (v > 0.2) { r = 206; g = 74; b = 36; }
+        // A narrow core keeps the burn inside the hot mask after the beam has gone.
+        if (v > 0.34 && v < 0.62 && nx < 0.22) { r = 255; g = 196; b = 130; }
+        const i = (y * w + x) * 4;
+        data[i] = r;
+        data[i + 1] = g;
+        data[i + 2] = b;
+        data[i + 3] = Math.round(Math.min(1, a) * 255);
+      }
+    }
+  });
+}
+
 /** Soft town veil. Flat through the middle so the furnace and houses stay readable. */
 function fogTexture() {
   return canvasTex(128, 128, (data, w, h) => {
@@ -218,6 +247,7 @@ export class EffectField {
   constructor(scene) {
     this.scene = scene;
     this.flames = pool(scene, basic(flameTexture(), 0xffffff), 420, 6);
+    this.curtains = pool(scene, basic(curtainTexture(), 0xffffff), 240, 6);
     this.smokes = pool(scene, basic(smokeTexture(), 0xffffff), 400, 3);
     this.frosts = pool(scene, basic(frostTexture(), 0xffffff), 420, 4);
     this.discs = pool(scene, basic(hotDiscTexture(), 0xffffff), 4, 5);
@@ -311,7 +341,7 @@ export class EffectField {
   begin(camera) {
     this.camera = camera;
     if (camera) _camPos.copy(camera.position);
-    this._nf = this._ns = this._nr = this._nk = this._nm = this._np = this._nd = 0;
+    this._nf = this._nc = this._ns = this._nr = this._nk = this._nm = this._np = this._nd = 0;
     if (this.frosts.length) this.frosts[0].material.opacity = 1;
     if (this.smokes.length) this.smokes[0].material.opacity = 1;
     if (this.hazeCard) this.hazeCard.visible = false;
@@ -334,16 +364,25 @@ export class EffectField {
     return [x + (dx / len) * dist, y + (dy / len) * dist * 0.2, z + (dz / len) * dist];
   }
 
-  /** Three tongues, so the curtain has a body the fire mask can see. */
-  flame(x, z, hot, seed, time) {
+  /**
+   * Tongues for a fence post. The shared flame keeps the red camp and the pits.
+   * `curtain` is the orange burn: one taller tongue, lifted off the post base.
+   */
+  flame(x, z, hot, seed, time, curtain = false) {
     if (hot < 0.05) return;
-    for (let k = 0; k < 2; k++) {
-      if (this._nf >= this.flames.length) return;
-      const h = (1.35 + hot * 1.05) * (0.82 + 0.18 * Math.sin(time * 23 + seed * 40 + k));
-      const w = 0.5 + hot * 0.28;
-      const j = (k - 0.5) * 0.28;
-      const [px, py, pz] = this._front(x + j, 0.12 + h * 0.48, z, 0.35);
-      putBillboard(this.flames, this._nf++, px, py, pz, w, h);
+    const tongues = curtain ? 1 : 2;
+    for (let k = 0; k < tongues; k++) {
+      const pool = curtain ? this.curtains : this.flames;
+      if (curtain) {
+        if (this._nc >= pool.length) return;
+      } else if (this._nf >= pool.length) return;
+      const flick = 0.82 + 0.18 * Math.sin(time * 23 + seed * 40 + k);
+      const h = (curtain ? 2.15 + hot * 1.15 : 1.35 + hot * 1.05) * flick;
+      const w = curtain ? 0.32 + hot * 0.1 : 0.5 + hot * 0.28;
+      const y = curtain ? 0.7 + h * 0.4 : 0.12 + h * 0.48;
+      const j = curtain ? 0 : (k - 0.5) * 0.28;
+      const [px, py, pz] = this._front(x + j, y, z, 0.35);
+      putBillboard(pool, curtain ? this._nc++ : this._nf++, px, py, pz, w, h);
     }
   }
 
@@ -362,13 +401,13 @@ export class EffectField {
   }
 
   /** Low wide charcoal sitting on the burnt arc, not a tall puff. */
-  smoke(x, z, k, seed, time, bulk = 1, opacity = 1) {
+  smoke(x, z, k, seed, time, bulk = 1, opacity = 1, y = 1.05) {
     if (k < 0.04 || opacity < 0.02) return;
     const drift = Math.sin(time * 1.2 + seed * 12) * 0.12;
     const s = (0.85 + k * 0.55) * bulk;
     this.smokes[0].material.opacity = opacity;
     if (this._ns < this.smokes.length) {
-      const [px, py, pz] = this._front(x + drift, 1.05, z, 0.25);
+      const [px, py, pz] = this._front(x + drift, y, z, 0.25);
       putBillboard(this.smokes, this._ns++, px, py, pz, s * 1.35, s * 0.7);
     }
   }
@@ -556,6 +595,7 @@ export class EffectField {
 
   end() {
     hideRest(this.flames, this._nf);
+    hideRest(this.curtains, this._nc);
     hideRest(this.smokes, this._ns);
     hideRest(this.frosts, this._nr);
     hideRest(this.discs, this._nd);
