@@ -183,6 +183,41 @@ def detect(im, search, mask_name, min_px):
     return (b[0] + x0, b[1] + y0, b[2] + x0, b[3] + y0, b[4])
 
 
+# Thermometer column, fractions of the 720x900 frame. Scored as luma SSIM
+# after the same 180x225 resize score.py uses, so a color-only similarity
+# cannot hide a tube that is the wrong shape.
+THERMO_COLUMN = (0.83, 1.0, 0.05, 0.75)
+THERMO_COLUMN_FILES = (100, 300, 560, 601, 800, 940)
+
+
+def luma_small(im):
+    """Same resize-then-luma path as tools/fidelity/score.py load_gray."""
+    rgb = np.clip(im, 0, 255).astype(np.uint8)
+    small = Image.fromarray(rgb, 'RGB').resize((180, 225), Image.BILINEAR)
+    arr = np.asarray(small).astype(np.float32)
+    return 0.2126 * arr[:, :, 0] + 0.7152 * arr[:, :, 1] + 0.0722 * arr[:, :, 2]
+
+
+def ssim_global(a, b):
+    C1 = (0.01 * 255) ** 2
+    C2 = (0.03 * 255) ** 2
+    mu_a, mu_b = a.mean(), b.mean()
+    va, vb = a.var(), b.var()
+    cov = ((a - mu_a) * (b - mu_b)).mean()
+    return float((2 * mu_a * mu_b + C1) * (2 * cov + C2) / ((mu_a ** 2 + mu_b ** 2 + C1) * (va + vb + C2)))
+
+
+def column_ssim(ref, ours):
+    """Luma SSIM of the thermometer column."""
+    x0, x1, y0, y1 = THERMO_COLUMN
+    a = luma_small(ref)
+    b = luma_small(ours)
+    h, w = a.shape
+    xs, xe = int(round(x0 * w)), int(round(x1 * w))
+    ys, ye = int(round(y0 * h)), int(round(y1 * h))
+    return ssim_global(a[ys:ye, xs:xe], b[ys:ye, xs:xe])
+
+
 def similarity(ref, ours, rb, ob):
     if rb is None or ob is None:
         return None
@@ -257,7 +292,14 @@ def main():
             err_s = f"  dxy {err['cx']:+.1f},{err['cy']:+.1f}  dwh {err['w']:+.1f},{err['h']:+.1f}"
         sim = row['similarity']
         print(f"{name:16} sim {sim}{err_s}  frames {row.get('frame_err')}")
-    summary = {'elements': rows}
+    columns = []
+    for file in THERMO_COLUMN_FILES:
+        ref = load(args.ref, file)
+        ours = load(args.ours, file)
+        score = None if ref is None or ours is None else round(column_ssim(ref, ours), 4)
+        columns.append({'file': file, 'gap_frame': file - 1, 'ssim': score})
+        print(f"{'thermo_column':16} f{file} ssim {score}")
+    summary = {'elements': rows, 'thermo_column': columns}
     text = json.dumps(summary, indent=2)
     if args.out:
         out = Path(args.out)

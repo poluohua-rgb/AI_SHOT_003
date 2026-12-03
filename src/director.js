@@ -1171,9 +1171,11 @@ export class Director {
 
     /* comic text */
     if (t > 15.7667 && t < 16.5333) {
-      const inn = backOut(ramp(t, 15.7667, 15.8667));
+      // The reference comic grows across three frames. A one-frame slam reads as a cut.
+      const sc = kf(t, [[15.8, 0.48], [15.8333, 0.64], [15.8667, 0.82], [15.9, 0.98], [15.9333, 1.12]], linear);
+      const op = kf(t, [[15.8, 0.42], [15.8333, 0.55], [15.8667, 0.72], [15.9, 0.88], [15.9333, 1]], linear);
       const out = 1 - ramp(t, 16.4667, 16.5333);
-      hud.put(515, 174 + Math.sin(osc * 40) * 2, AHHH, { opacity: inn * out > 0.04 ? 1 : 0, scale: inn * out * 1.12, z: 5 });
+      hud.put(515, 174 + Math.sin(osc * 40) * 2, AHHH, { opacity: op * (out > 0.04 ? 1 : 0), scale: sc * out, z: 5 });
     }
     if (t > 16.8 && t < 17.46) {
       const [x, y] = head(ms, 4.4);

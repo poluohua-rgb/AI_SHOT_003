@@ -45,28 +45,27 @@ export class Hud {
       <div id="meat" class="counter"><div class="pill"><span class="num">0</span></div>${MEAT_ICON}</div>
       <svg id="gauge" viewBox="0 0 720 900">
         <defs>
-          <radialGradient id="bulb" cx="0.36" cy="0.32" r="0.75">
-            <stop offset="0" stop-color="#6aabff"/><stop offset="0.45" stop-color="#1d4ff0"/><stop offset="1" stop-color="#0a28c4"/>
+          <radialGradient id="bulb" cx="0.4" cy="0.35" r="0.75">
+            <stop offset="0" stop-color="#4f8dff"/><stop offset="1" stop-color="#0d3be6"/>
           </radialGradient>
-          <filter id="flake" x="-120%" y="-120%" width="340%" height="340%">
-            <feGaussianBlur stdDeviation="1.8" result="b"/>
+          <filter id="flake" x="-80%" y="-80%" width="260%" height="260%">
+            <feGaussianBlur stdDeviation="0.8" result="b"/>
             <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
           </filter>
         </defs>
-        <rect x="650" y="230" width="20" height="372" rx="10" fill="#f7fafc"/>
-        <rect x="653" y="234" width="14" height="364" rx="7" fill="#9499a1"/>
-        <rect x="654.5" y="236" width="3.5" height="358" rx="1.6" fill="#d5dde4" opacity="0.9"/>
-        <rect id="gfill" x="654.5" y="540" width="11" height="80" fill="#0c25f7"/>
+        <rect x="657" y="238" width="14" height="370" rx="7" fill="rgba(126,134,144,0.84)"/>
+        <rect x="656.2" y="242" width="1.4" height="360" rx="0.7" fill="rgba(255,255,255,0.82)"/>
+        <rect id="gfill" x="658.5" y="540" width="11" height="80" fill="#0c25f7"/>
         <g id="gticks"></g>
         <g id="gicicles"></g>
-        <circle cx="660" cy="608" r="38.2" fill="none" stroke="#eef8ff" stroke-width="2.4"/>
-        <circle id="gbulb" cx="660" cy="608" r="37" fill="url(#bulb)"/>
-        <text id="gtext" x="656" y="616" text-anchor="middle">-94</text>
+        <circle cx="663" cy="622" r="33" fill="#d9ecff"/>
+        <circle id="gbulb" cx="663" cy="622" r="29.5" fill="url(#bulb)"/>
+        <text id="gtext" x="663" y="628" text-anchor="middle">-94</text>
         <g id="gmark" filter="url(#flake)">
-          <circle r="16" fill="#8ef6ff" opacity="0.7"/>
-          <g stroke="#f4fdff" stroke-width="2.4" stroke-linecap="round">
-            <path d="M0-12V12M-10.4-6L10.4 6M-10.4 6L10.4-6"/>
-            <path d="M0-12l-2.6 3.2M0-12l2.6 3.2M0 12l-2.6-3.2M0 12l2.6-3.2M-10.4-6l3.4.2M-10.4-6l1.2 3.2M10.4 6l-3.4-.2M10.4 6l-1.2-3.2M-10.4 6l3.4-.2M-10.4 6l1.2-3.2M10.4-6l-3.4.2M10.4-6l-1.2 3.2" fill="none" stroke-width="1.6"/>
+          <circle r="8" fill="#8ef6ff" opacity="0.55"/>
+          <g stroke="#f4fdff" stroke-width="1.7" stroke-linecap="round">
+            <path d="M0-7.5V7.5M-6.5-3.7L6.5 3.7M-6.5 3.7L6.5-3.7"/>
+            <path d="M0-7.5l-1.6 2M0-7.5l1.6 2M0 7.5l-1.6-2M0 7.5l1.6-2" fill="none" stroke-width="1.15"/>
           </g>
         </g>
       </svg>
@@ -109,11 +108,13 @@ export class Hud {
       ticks += `<rect x="680" y="${y.toFixed(1)}" width="${w}" height="2.4" rx="1.2" fill="#fff"/>`;
     }
     $('#gticks').innerHTML = ticks;
-    // Thick frost crust on the lower glass, broken into hanging points.
+    // Small snow puffs under the bulb, the size the reference shows.
     $('#gicicles').innerHTML = `
-      <path d="M624 652 L634 634 L646 622 L658 616 L672 618 L686 626 L700 640 L706 654 L696 664 L682 674 L670 664 L658 678 L646 666 L634 658 Z" fill="#f5fcff"/>
-      <path d="M634 648 C650 628 678 626 702 646" fill="none" stroke="#c6f1ff" stroke-width="8" stroke-linecap="round" opacity="0.85"/>
-      <path d="M640 656 L650 678 L662 658 L674 676 L686 654" fill="none" stroke="#f7fdff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>`;
+      <ellipse cx="642" cy="644" rx="15" ry="11" fill="#fff"/>
+      <ellipse cx="684" cy="645" rx="15" ry="10" fill="#fff"/>
+      <ellipse cx="663" cy="652" rx="22" ry="9" fill="#fff"/>
+      <ellipse cx="633" cy="632" rx="8" ry="7" fill="#fff"/>
+      <ellipse cx="693" cy="634" rx="7" ry="6" fill="#fff"/>`;
 
     const logo = $('#logo');
     this.letters = [];
@@ -276,9 +277,9 @@ export class Hud {
     this.gfill.setAttribute('y', y.toFixed(1));
     this.gfill.setAttribute('height', Math.max(0, 596 - y).toFixed(1));
     this.gfill.setAttribute('fill', gaugeColor);
-    this.gauge.querySelector('#gbulb').setAttribute('fill', temp > -20 ? '#1c9cf5' : 'url(#bulb)');
+    this.gauge.querySelector('#gbulb').setAttribute('fill', temp > -40 ? '#1c9cf5' : 'url(#bulb)');
     this.gtext.innerHTML = `${fmt(temp)}<tspan font-size="12" dy="-9" dx="2">°F</tspan>`;
-    this.gmark.setAttribute('transform', `translate(660 ${y.toFixed(1)})`);
+    this.gmark.setAttribute('transform', `translate(664 ${y.toFixed(1)})`);
     // watermark: 0 = bottom-left, 1 = top-right
     this.wm.style.opacity = wm.alpha * hudAlpha;
     this.wm.style.left = `${wm.pos ? 566 : 44}px`;
