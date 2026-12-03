@@ -50,8 +50,8 @@ export const CAMERA_KEYS = [
   k(359, P.wide, 's6'), k(370, P.wide),
   // S7 one continuous zoom. It starts on f0370 so the first detected frame lands on the reference's f0371.
   k(381, P.fight, 'linear'), k(438, P.fight),
-  // S8 wood pile f0439–f0449, hold, small pan f0468–f0477
-  k(439, P.fight), k(449, P.pile), k(467, P.pile), k(468, P.pile),   k(477, P.carry), k(483, P.carry),
+  // S8. The pile pan starts on f0438 so file 440 is the first step, and the steps follow the ground.
+  k(449, P.pile, 's8'), k(467, P.pile), k(468, P.pile), k(477, P.carry), k(483, P.carry),
   // S9. Pass 2's timing: the blend starts at f0484, so the first step is file 486.
   // A step table matched the motion clock and scored 0.510 on the move; this timing scores 0.525.
   k(484, P.carry), k(506, P.orangeFar), k(542, P.orangeFar),

@@ -89,6 +89,8 @@ const STEP = {
   s5a: [0, 0.0374, 0.0981, 0.1449, 0.1916, 0.2523, 0.285, 0.3178, 0.3645, 0.3925, 0.4159, 0.4533, 0.4813, 0.5093, 0.5561, 0.5841, 0.6121, 0.6589, 0.6916, 0.7243, 0.7757, 0.8084, 0.8411, 0.9019, 0.9346, 0.9673, 1],
   s5b: [0, 0.0915, 0.1479, 0.2042, 0.2958, 0.3451, 0.4014, 0.5, 0.5634, 0.6268, 0.7465, 0.8169, 0.8873, 1],
   s6: [0, 0.07, 0.21, 0.45, 0.61, 0.73, 0.83, 0.91, 0.95, 0.97, 0.982, 0.988, 0.992, 1],
+  // S8 pile pan, k(438) to k(449). The steps follow the reference, with the peaks on 439, 442, 445 and 448.
+  s8: [0, 0.166, 0.223, 0.284, 0.519, 0.552, 0.582, 0.773, 0.793, 0.816, 0.977, 1],
   s11: [0, 0.0615, 0.1077, 0.159, 0.2154, 0.3128, 0.3744, 0.4359, 0.5231, 0.5846, 0.6462, 0.7282, 0.7795, 0.8256, 0.8872, 0.9231, 0.9538, 1],
   s12a: [0, 0.1282, 0.2564, 0.4615, 0.5897, 0.7436, 1],
   s12b: [0, 0.2692, 0.5385, 1],
@@ -498,13 +500,23 @@ export class Director {
     this.glowBlue.position.set(F[0], 0.05, fireZ);
     const gb = t < 11.3 ? 4.6 * (0.6 + 0.4 * fireLevel) : t < 11.55 ? 4 : 4.2;
     this.glowBlue.scale.setScalar(gb * (1 + 0.04 * Math.sin(osc * 13)));
-    this.glowBlue.material.opacity = t < 11.55 ? 0.16 : 0.1;
+    this.glowBlue.material.opacity = t < 11.55 ? 0.16 : (t >= 18.1 && t < 20.85 ? 0.04 : 0.1);
     // The barrel light sits on the metal. Dropping it to the hearth left the staves at #52474f.
     // Frame 592 looks down the near side of the barrel before the tower fill exists, so that face
     // was left at about #635053. A warm light on the camera side of the barrel lifts it.
     const barrelFill = t >= 18.55 && t < 19.95;
     const byFire = t >= 2.3 && t < 3.4;
+    // Shot 10 looks down on the camp. The furnace and tower lights wash that floor about
+    // 20 luma above the reference and flatten it. Keep the barrel's own light, and let it
+    // fall off before the open ground. Frames 79 and 406 stay on the wide light.
+    const shot10 = t >= 18.1 && t < 20.85;
+    // The dirt reads about 10 luma hot in this shot and matches at frames 79 and 406.
+    // Tint only this shot's patch. The baseline lights stay.
+    const tint = this.patchBlue.material.color;
+    if (!this.patchBlue.userData.tint) this.patchBlue.userData.tint = tint.clone();
+    tint.copy(this.patchBlue.userData.tint).multiplyScalar(shot10 ? 0.82 : 1);
     this.lightBlue.intensity = campOn ? (t < 11.55 ? (byFire ? 0.7 : 3.2) * Math.max(fireLevel, 0.35) : (barrelFill ? 10 : 8) * Math.max(furnaceIn, f2 ? 1 : 0)) : 0;
+    this.lightBlue.distance = shot10 ? 2.8 : 12;
     this.lightBlue.position.y = t < 11.55 ? 1.3 : barrelFill ? 1.6 : 2.5;
     this.lightBlue.position.x = F[0] + (barrelFill ? 0.35 : 0);
     this.lightBlue.position.z = (barrelFill ? F[1] + 0.7 : fireZ);
@@ -542,7 +554,9 @@ export class Director {
     this.tower.visible = campOn && towerUp && t < 30.8;
     this.tower.setLevel(t >= 27.46 ? 2 : 1);
     this.tower.scale.setScalar(0.86 * (towerUp ? lerp(0.9, 1, backOut(ramp(t, 19.95, 20.2))) : 1));
-    this.lightTower.intensity = this.tower.visible ? 18 : 0;
+    this.lightTower.intensity = this.tower.visible ? (shot10 ? 10 : 18) : 0;
+    this.lightTower.distance = shot10 ? 3.2 : 11;
+    this.lightTower.position.y = shot10 ? 4.6 : 1.7;
     this.holo1.visible = campOn && t >= 18.76 && t < 19.95;
     this.holo2.visible = false;
     this.towerOutline.visible = campOn && t >= 26.43 && t < 27.5;
