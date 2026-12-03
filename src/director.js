@@ -143,7 +143,7 @@ function rhythmNudge(t) {
   return {
     // S4 hold keeps its 3-frame bumps. The S5 kick is only the first three frames of the
     // gate approach, so the detector sees frame 258, and it is zero on either side.
-    yaw: band(7.3333, 7.8667, 0) * 4.6 + yawKick(t, 258, 260, 6.4) + yawKick(t, 650, 650, 1.6),
+    yaw: band(7.3333, 7.8667, 0) * 4.6 + yawKick(t, 258, 260, 6.2) + yawKick(t, 650, 650, 1.6),
     // S11 burn, then the follow. Zero at both ends, so the orange and boss poses stay.
     x: band(21.62, 22.36, N < 663 ? 0 : 1) * 1.15 + band(23.47, 24.04, 2) * 0.95,
   };
@@ -276,7 +276,7 @@ export class Director {
     this.glowOrange = add(makeGroundGlow(0xff8a30), O[0], O[1], 0.05);
 
     /* fences */
-    this.blueFence = new Fence({ cx: 0, cz: 0, r: BLUE_R, band: PAL.blue, gates: [{ a: GATE_A, w: 0.3 }, { a: GATE2_A, w: 0.3 }], seed: 1, postH: 1.36 });
+    this.blueFence = new Fence({ cx: 0, cz: 0, r: BLUE_R, band: PAL.blue, gates: [{ a: GATE_A, w: 0.3 }, { a: GATE2_A, w: 0.3 }], seed: 1 });
     this.redFence = new Fence({ cx: RC[0], cz: RC[1], r: RED_R, band: PAL.red, gates: [{ a: -0.6, w: 0.7 }], seed: 2 });
     this.orangeFence = new Fence({ cx: O[0], cz: O[1], r: ORANGE_R, band: PAL.orange, seed: 3, postH: 1.35 });
     scene.add(this.blueFence.group, this.redFence.group, this.orangeFence.group);
@@ -537,6 +537,10 @@ export class Director {
     // The opening gate slides shut along the north-west facet. Later trips still swing the hinged gates.
     // Pixel gap on the fence tops: ~256 at frame 1, ~170 at 6, ~95 at 9, a sliver at 12, shut at 14.
     const slideU = kf(t, [[0, 0], [0.167, 0.58], [0.267, 0.72], [0.367, 0.88], [0.46, 1]], linear);
+    // Tall posts in S1, default through S5, tall again for the furnace reveal through S9, default from S10.
+    // Each change eases inside that shot's opening move, so it does not read as a cut.
+    const tallPosts = 1 - smooth(ramp(t, 59 / 30, 69 / 30)) + smooth(ramp(t, 348 / 30, 351 / 30)) - smooth(ramp(t, 543 / 30, 553 / 30));
+    this.blueFence.group.scale.y = lerp(1, 1.36 / 1.15, tallPosts);
     this.blueFence.update({
       hidden: !campOn,
       open: [t < 0.55 ? 0 : Math.max(pulse(t, 6.6, 9.8, 0.2, 0.25), pulse(t, 14.65, 16.7, 0.2, 0.3)), pulse(t, 18.2, 19.05, 0.2, 0.3)],
