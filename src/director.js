@@ -593,7 +593,11 @@ export class Director {
     if (mouth) mouth.color.setHex(0xff5c12);
     if (mouthCore) mouthCore.color.setHex(0xff9a28);
     if (campOn) {
-      if (t < 11.3) glow.add(F[0], 0.8, fireZ, 3.4 * fireLevel + 0.6, 0xff8a2a, 0.75);
+      if (t < 11.3) {
+        // The close-up slides this sprite onto the chief, and the additive disc turns the coat pink.
+        const near = 1 - 0.5 * fireNear;
+        glow.add(F[0], 0.8, fireZ, (3.4 * fireLevel + 0.6) * near, 0xff8a2a, 0.75);
+      }
       else if (t < 11.55) glow.add(F[0], 0.5, F[1], 1.05, 0xff8a2a, 0.42);
       else if (!f2) {
         const my = 2.58 * this.furnace.scale.y + 0.2;
@@ -788,8 +792,14 @@ export class Director {
     this.main.scale.setScalar(1 + (FIGHT_S - 1) * fightUp);
     this.main.setCarry(carryMain);
     // Cool daylight on his back at the fence. The campfire is behind him and leaves the parka at #2b4364.
-    this.lightFill.intensity = t > 0.7 && t < 2.15 ? 7 : 0;
-    this.lightFill.position.set(ms.x + 0.4, 1.8, ms.z + 1.6);
+    // Frame 75: the glow sprite is scaled off the coat, and the cloth is about 60 luma under the
+    // reference. A warm-white lamp on him lands the blue cloth on that hazy light blue. A cool lamp
+    // pushes it bluer than the window.
+    const coatClose = t >= 2.40 && t < 2.55;
+    this.lightFill.color.setHex(coatClose ? 0xffdcb0 : 0xd5deea);
+    this.lightFill.distance = coatClose ? 2.2 : 7;
+    this.lightFill.intensity = coatClose ? 7 : (t > 0.7 && t < 2.15 ? 7 : 0);
+    this.lightFill.position.set(coatClose ? ms.x + 0.15 : ms.x + 0.4, coatClose ? 1.25 : 1.8, coatClose ? ms.z + 0.85 : ms.z + 1.6);
     const helpersOn = peopleOn && t >= 11.96;
     const hs = [];
     [[this.h1, h1Path], [this.h2, h2Path]].forEach(([h, path], i) => {
@@ -821,8 +831,10 @@ export class Director {
     const b1g = (t >= 8.6 && t < 10.05) ? bear1Path.at(steppedClock(t, t >= 9.55 ? 2 : 1)) : b1;
     this.bear1.pose({ walk: b1g.dist * 1.5 + osc * 2 * rear1, amp: clamp(b1.moving / 3) + rear1 * 0.5, rear: rear1, roar: Math.max(rear1, charge) });
     // Frame 420 is this rear. The standing fight size stays; only this pulse comes down.
+    // The fight camera looks down his chest, so the same rear reads narrow. Widen the body, not the height.
     const rearFit = smooth(ramp(t, 13.78, 13.95)) * (1 - smooth(ramp(t, 14.12, 14.28)));
-    this.bear1.scale.setScalar(1 - 0.14 * rearFit);
+    const rearS = 1 - 0.14 * rearFit;
+    this.bear1.scale.set(rearS * (1 + 0.32 * rearFit), rearS, rearS);
 
     const b2On = t >= 16.3 && !covered && !endCard;
     const b2 = bear2Path.at(t);

@@ -232,7 +232,12 @@ function place(id, t, reared) {
     return { cx: round(p[0]), cy: round(p[1]) };
   }
   const height = H[id] * (reared && id.startsWith('bear') ? 1.85 : 1);
-  const box = actor(paths[id], t, height, BODY[id]);
+  let body = BODY[id];
+  if (id === 'bear1' && body) {
+    const rearFit = smooth(ramp(t, 13.78, 13.95)) * (1 - smooth(ramp(t, 14.12, 14.28)));
+    if (rearFit > 0) body = { l: body.l, w: body.w * (1 + 0.32 * rearFit) };
+  }
+  const box = actor(paths[id], t, height, body);
   const k = sizeK(id, t);
   if (k !== 1 && box.h) {
     const dh = box.h * (k - 1);
