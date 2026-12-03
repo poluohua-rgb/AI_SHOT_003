@@ -96,7 +96,8 @@ def snow():
     cool = col(H('#dfe7f3'), (n, n))
     rgb = mix(base, cool, smoothstep(0.35, 0.8, low) * 0.55)
     rgb = shade(rgb, 1 + (mid - 0.5) * 0.006 + (ripple - 0.5) * 0.006)
-    hgt = low * 0.6 + ripple * 0.35 + mid * 0.05
+    cross = spectral(n, 14, beta=2.4, fmin=2, fmax=40, stretch=(1, 7))
+    hgt = low * 0.6 + ripple * 0.28 + cross * 0.13 + mid * 0.05
     emit('snow', ('', rgb, 'albedo'), ('_n', normal_from_height(gauss_blur(hgt, 1.5) * 18, 1.0), 'normal'))
 
 
@@ -455,13 +456,16 @@ def pine():
     snowv = spectral(n, 174, beta=2.0, fmin=3, fmax=40)
     snow = ramp(snowv, [(0, H('#c3cde0')), (0.5, H('#d6dfec')), (1, H('#e6edf6'))])
     snow = shade(snow, 1 - 0.12 * smoothstep(0.3, 0.75, v))
+    # The needles show over the lower half of each tier, dark slate under the haze, broken by clumps of snow
+    # caught on the branches.
     needles = spectral(n, 171, beta=1.6, fmin=6, fmax=80, stretch=(1, 5))
-    dark = ramp(needles, [(0, H('#66738e')), (0.5, H('#7f8ba4')), (1, H('#a2acbf'))])
-    rag = (spectral(n, 172, beta=1.8, fmin=4, fmax=24, stretch=(4, 1)) - 0.5) * 0.22
-    drips = smoothstep(0.62, 0.8, spectral(n, 175, beta=1.4, fmin=8, fmax=40, stretch=(8, 1))) * 0.16
-    edge = 0.74 + rag + drips
+    dark = ramp(needles, [(0, H('#56607a')), (0.5, H('#6e7992')), (1, H('#8e98ae'))])
+    rag = (spectral(n, 172, beta=1.8, fmin=4, fmax=24, stretch=(4, 1)) - 0.5) * 0.3
+    drips = smoothstep(0.62, 0.8, spectral(n, 175, beta=1.4, fmin=8, fmax=40, stretch=(8, 1))) * 0.2
+    edge = 0.5 + rag + drips
     fringe = smoothstep(edge - 0.025, edge + 0.025, v)
-    rgb = mix(snow, dark, fringe)
+    clumps = smoothstep(0.62, 0.72, spectral(n, 176, beta=1.6, fmin=6, fmax=30, stretch=(3, 1)))
+    rgb = mix(snow, dark, fringe * (1 - 0.85 * clumps))
     rgb = shade(rgb, 1 - 0.25 * smoothstep(0.9, 1.0, v))
     emit('pine', ('', rgb, 'albedo'))
 
@@ -501,8 +505,9 @@ def meat():
     fat = 0.5 + 0.5 * np.sin(2 * np.pi * (v * 3 + warp * 1.5))
     fat = smoothstep(0.82, 0.98, fat)
     lean = spectral(n, 212, beta=2.2, fmin=2, fmax=40)
-    rgb = ramp(lean, [(0, H('#c4566c')), (0.5, H('#d46d87')), (1, H('#e290a6'))])
-    rgb = mix(rgb, col(H('#f3d3dd'), (n, n)), fat * 0.6)
+    # raw cuts: deep red lean grading to pink, with pale fat marbling
+    rgb = ramp(lean, [(0, H('#8a2438')), (0.45, H('#c04c66')), (1, H('#e690a8'))])
+    rgb = mix(rgb, col(H('#f6dae2'), (n, n)), fat * 0.8)
     emit('meat', ('', rgb, 'albedo'))
 
 

@@ -24,7 +24,7 @@ python3 tools/assets/score.py /tmp/as/run1 --sheet /tmp/as/run1.png
 python3 tools/assets/tune.py /tmp/as/run1                  # refit tune.json, then bake again
 ```
 
-- `regions.json` lists reference rectangles per material as `[frame, x0, y0, x1, y1]`, with frame n at time (n-1)/30. Each material also names the harness category (or categories) to compare. An optional `keep` filter ({L_min, L_max, a_min, a_max}) picks out sparse objects, such as flying sticks; it applies to both sides.
+- `regions.json` lists reference rectangles per material as `[frame, x0, y0, x1, y1]`, with frame n at time (n-1)/30. Our pixels are the category mask inside that rectangle grown by `grow` px; a region-wide `win` rectangle, or a sixth element `[x0, y0, x1, y1]` on one entry, replaces that window when staging puts our object somewhere else in the frame, so both sides measure the same part of the same object. Each material also names the harness category (or categories) to compare. An optional `keep` filter ({L_min, L_max, a_min, a_max}) picks out sparse objects, such as flying sticks; it applies to both sides.
 - The harness (`harness/`) builds the scene exactly as `src/` does, then renders a flat colour per category for the ID pass. It also previews two director-side swaps that are not wired yet, the snow ground and the town roofs; pass `?preview=0` to turn them off.
 - `score.py` compares the following per material:
   - CIEDE2000 of the mean colour;

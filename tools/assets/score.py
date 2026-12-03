@@ -57,13 +57,14 @@ for name, spec in regions.items():
     cols = [cats[c] for c in (spec['cat'] if isinstance(spec['cat'], list) else [spec['cat']])]
     grow = spec.get('grow', 80)
     parts, how, boxes = [], [], []
-    for f, x0, y0, x1, y1 in spec['ref']:
+    for entry in spec['ref']:
+        f, x0, y0, x1, y1 = entry[:5]
         beauty = load('beauty', f, jpeg=True)
         idimg = load('id', f).astype(int)
         cm = np.zeros(idimg.shape[:2], bool)
         for col in cols:
             cm |= np.abs(idimg - col).max(-1) < 14
-        wx0, wy0, wx1, wy1 = spec.get('win', [x0 - grow, y0 - grow, x1 + grow, y1 + grow])
+        wx0, wy0, wx1, wy1 = entry[5] if len(entry) > 5 else spec.get('win', [x0 - grow, y0 - grow, x1 + grow, y1 + grow])
         win = np.zeros(cm.shape, bool)
         win[max(0, wy0):wy1, max(0, wx0):wx1] = True
         cm = erode(cm, 2) & keep_mask(beauty, spec.get('keep'))

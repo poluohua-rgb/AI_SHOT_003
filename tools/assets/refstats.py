@@ -32,7 +32,7 @@ for name, spec in regions.items():
     if name.startswith('_'):
         continue
     parts = []
-    for f, x0, y0, x1, y1 in spec['ref']:
+    for f, x0, y0, x1, y1 in (r[:5] for r in spec['ref']):
         img = frame(f)
         mask = np.zeros(img.shape[:2], bool)
         mask[y0:y1, x0:x1] = True
