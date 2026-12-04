@@ -48,9 +48,23 @@ export const CAMERA_KEYS = [
   // S4 loot run. The pan follows the reference's 3-frame steps and is done on the loot pose by file 221.
   k(220, P.loot, 's4'), k(258, P.loot),
   // File 240 is still this angle: the bear is upper-center and the chief is at the rack.
-  // S5. The gate close-up is the whole span to file 287, not a 5-frame punch, and file 286 sits on that pose.
-  // File 286 is the gate pose itself: the key is one frame earlier so that file lands on it.
-  k(259, P.loot), k(285, [-7.2, -10.5, 17, 40, 0], 's5a'), k(298, P.home, 's5b'), k(346, P.home),
+  // S5. The close-up is on by file 268 and the chief is still in it at file 296
+  // (reference face about 395, 529). The widen's loud steps are 296 and 299;
+  // file 300 is only a little wider, and home arrives on the quiet run to file 340.
+  k(259, P.loot),
+  k(267, [-9.81, -15.46, 16, 44, 3], 'linear'),
+  k(275, [-9.81, -15.46, 16, 44, 3], 'linear'),
+  k(279, [-8.78, -13.52, 16, 44, 3], 'linear'),
+  k(283, [-8.01, -12.02, 16, 44, 0], 'linear'),
+  // File 288 is still the close-up. The open follows the reference's steps and
+  // lands the chief on (395, 529) at file 296, with the loud step on that frame.
+  k(287, [-7.56, -11.13, 16, 44, 0]),
+  k(295, [-7.35, -11.0, 26, 52.5, 0], 's5hold'),
+  k(297, [-7.25, -10.9, 26.3, 52.2, 0], 'linear'),
+  k(298, [-7.15, -10.7, 29, 50.5, 0], 'linear'),
+  k(302, [-7.15, -10.7, 29, 50.5, 0], 'linear'),
+  k(339, P.home, 'linear'),
+  k(346, P.home),
   // S6 furnace reveal. The first step is file 348 (gap 347). The peak is file 350, and it is quiet by file 360.
   k(359, P.wide, 's6'), k(370, P.wide),
   // S7 one continuous zoom. It starts on f0370 so the first detected frame lands on the reference's f0371.

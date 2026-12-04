@@ -42,7 +42,7 @@ const mainPath = new Path([
   // Inside the ring, hands on the inner face of the north-west gate, sliding east as it closes.
   [0, -6.5, -6.3, -2.341], [0.47, -3.4, -8.2, -2.749], [0.8, -3.4, -8.2, Math.PI], [2.1, -3.4, -8.2], [2.4, -0.5, -4.5, -0.4], [3.2, -0.5, -4.5],
   [3.65, -3.3, -8.3, -0.75], [6.65, -3.3, -8.3], [6.9, -7.0, -6.6],   [7.05, -8.6, -8.2], [7.7, -13.0, -17.5, face([-13, -17.5], RACK)],
-  [8.75, -13.0, -17.5], [9.35, -8.4, -8.8], [9.5, -7.7, -7.4], [9.65, -7.2, -6.8], [9.75, -7.0, -6.6], [10.15, -2.2, -5.4, face([-2.2, -5.4], F)], [11.5, -2.2, -5.4],
+  [8.75, -13.0, -17.5], [9.35, -8.4, -8.8], [9.5, -7.7, -7.4], [9.65, -7.2, -6.8], [9.75, -7.0, -6.6], [10.05, -6.6, -6.4], [10.45, -2.2, -5.4, face([-2.2, -5.4], F)], [11.5, -2.2, -5.4],
   [12.3, 0.4, -7.6, Math.PI], [12.55, 0.4, -7.7], [12.95, -4.6, -6.4, face([-4.6, -6.4], B1)], [14.6, -4.6, -6.4], [14.85, -6.6, -6.2], [15.05, -8.3, -7.9],
   [15.35, -8.2, -9.9, Math.PI], [16.3, -8.2, -9.9], [16.95, 1.7, -15.2, 1.45], [18.1, 1.7, -15.2], [18.4, 2.3, -11.8],
   [18.8, 0.9, -7.6, -1.35], [24.3, 0.9, -7.6], [24.7, 2.4, -9.2, face([2.4, -9.2], B2)], [29.4, 2.4, -9.2], [30, 2.9, -5.6, face([2.9, -5.6], F)], [40.1, 2.9, -5.6],
@@ -96,6 +96,8 @@ const STEP = {
   s4: [0, 0.0645, 0.1694, 0.2258, 0.2823, 0.371, 0.4194, 0.4677, 0.5484, 0.5968, 0.6532, 0.7339, 0.7823, 0.8306, 0.9113, 0.9597, 1],
   s5a: [0, 0.0374, 0.0981, 0.1449, 0.1916, 0.2523, 0.285, 0.3178, 0.3645, 0.3925, 0.4159, 0.4533, 0.4813, 0.5093, 0.5561, 0.5841, 0.6121, 0.6589, 0.6916, 0.7243, 0.7757, 0.8084, 0.8411, 0.9019, 0.9346, 0.9673, 1],
   s5b: [0, 0.0915, 0.1479, 0.2042, 0.2958, 0.3451, 0.4014, 0.5, 0.5634, 0.6268, 0.7465, 0.8169, 0.8873, 1],
+  // File 288 to file 296. The long step is the one that arrives on file 296.
+  s5hold: [0, 0.06, 0.14, 0.20, 0.26, 0.34, 0.40, 0.52, 1],
   // First step has to clear the shot's own cut (about 12). 0.07 landed at 10.5 and the
   // detector started a frame late. The second step stays loud so the window does not split.
   s6: [0, 0.12, 0.24, 0.45, 0.61, 0.73, 0.83, 0.91, 0.95, 0.97, 0.982, 0.988, 0.992, 1],
@@ -915,7 +917,13 @@ export class Director {
     // The fight camera looks down his chest, so the same rear reads narrow. Widen the body, not the height.
     const rearFit = smooth(ramp(t, 13.78, 13.95)) * (1 - smooth(ramp(t, 14.12, 14.28)));
     const rearS = 1 - 0.14 * rearFit;
-    this.bear1.scale.set(rearS * (1 + 0.32 * rearFit), rearS, rearS);
+    // S5 only. File 340 wants the white bear in x 75..230, y 180..365: a little
+    // smaller, a step west and toward the camera. Back to full size before S6.
+    const s5Bear = smooth(ramp(t, 8.7, 8.95)) * (1 - smooth(ramp(t, 11.4, 11.52)));
+    const s5S = 1 - 0.15 * s5Bear;
+    this.bear1.position.x += -1.31 * s5Bear;
+    this.bear1.position.z += 1.52 * s5Bear;
+    this.bear1.scale.set(rearS * (1 + 0.32 * rearFit) * s5S, rearS * s5S, rearS * s5S);
 
     const b2On = t >= 16.3 && !covered && !endCard;
     const b2 = bear2Path.at(t);
