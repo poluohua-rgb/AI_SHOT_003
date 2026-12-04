@@ -932,9 +932,16 @@ export class Director {
     // smaller, a step west and toward the camera. Back to full size before S6.
     const s5Bear = smooth(ramp(t, 8.7, 8.95)) * (1 - smooth(ramp(t, 11.4, 11.52)));
     const s5S = 1 - 0.15 * s5Bear;
+    // Top-edge clips. Each shot eases its own size so the head stays in the frame.
+    const s1k = smooth(ramp(t, 1.15, 1.28)) * (1 - smooth(ramp(t, 1.84, 1.96)));
+    const s2k = smooth(ramp(t, 2.9, 3.02)) * (1 - smooth(ramp(t, 3.14, 3.22)));
+    const s3k = smooth(ramp(t, 3.2, 3.3)) * (1 - smooth(ramp(t, 3.5, 3.62)));
+    const s7k = smooth(ramp(t, 12.9, 13.05)) * (1 - smooth(ramp(t, 13.7, 13.85)));
+    const clipS = 1 - 0.38 * s1k - 0.28 * s2k - 0.28 * s3k - 0.18 * s7k;
+    const clipZ = 1.6 * s1k + 1.1 * s2k + 1.1 * s3k + 0.6 * s7k;
     this.bear1.position.x += -1.31 * s5Bear;
-    this.bear1.position.z += 1.52 * s5Bear;
-    this.bear1.scale.set(rearS * (1 + 0.32 * rearFit) * s5S, rearS * s5S, rearS * s5S);
+    this.bear1.position.z += 1.52 * s5Bear + clipZ;
+    this.bear1.scale.set(rearS * (1 + 0.32 * rearFit) * s5S * clipS, rearS * s5S * clipS, rearS * s5S * clipS);
 
     const b2On = t >= 16.3 && !covered && !endCard;
     const b2 = bear2Path.at(t);
