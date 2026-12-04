@@ -548,6 +548,9 @@ export class Director {
     // The furnace, which replaces it, stays on F.
     const fireNear = smooth(ramp(t, 2.1, 2.35)) * (1 - smooth(ramp(t, 3.5, 3.85)));
     const fireZ = F[1] + fireNear * 1.7;
+    // The south slide puts the ring at screen x about 391. The flames stay on F
+    // and read at x about 436, so the ring steps east with the slide and sits under them.
+    const fireX = F[0] + fireNear * 0.4;
     this.patchBlue.position.set(F[0], 0.02, lerp(fireZ, -0.3, grow));
     this.patchBlue.scale.setScalar(lerp(5.3, 12.2, grow));
     // The opening gate slides shut along the north-west facet. Later trips still swing the hinged gates.
@@ -565,7 +568,7 @@ export class Director {
 
     const fireLevel = t < 10.1 ? 1 : t < 11.3 ? lerp(1, 0.25, ramp(t, 11, 11.3)) + 0.25 * Math.sin(osc * 20) * ramp(t, 10.2, 10.4) : 0;
     this.fireBlue.visible = campOn && t < 11.3;
-    this.fireBlue.position.set(F[0], 0, fireZ);
+    this.fireBlue.position.set(fireX, 0, fireZ);
     this.fireBlue.animate(osc, fireLevel);
     if (this.fireBlue.userData.flames) this.fireBlue.userData.flames.visible = false;
     // File 80: the tongues already sit at x ~435. Their tip is about y 546 and the
@@ -594,7 +597,7 @@ export class Director {
       if (c.userData.winMat) c.userData.winMat.color.setHex(0xffd98a);
     });
     this.glowBlue.visible = campOn;
-    this.glowBlue.position.set(F[0], 0.05, fireZ);
+    this.glowBlue.position.set(fireX, 0.05, fireZ);
     const gb = t < 11.3 ? 4.6 * (0.6 + 0.4 * fireLevel) : t < 11.55 ? 4 : 4.2;
     this.glowBlue.scale.setScalar(gb * (1 + 0.04 * Math.sin(osc * 13)));
     this.glowBlue.material.opacity = t < 11.55 ? 0.16 : (t >= 18.1 && t < 20.85 ? 0.04 : 0.1);
