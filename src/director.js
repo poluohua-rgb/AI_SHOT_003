@@ -96,6 +96,8 @@ const STEP = {
   s4: [0, 0.0645, 0.1694, 0.2258, 0.2823, 0.371, 0.4194, 0.4677, 0.5484, 0.5968, 0.6532, 0.7339, 0.7823, 0.8306, 0.9113, 0.9597, 1],
   s5a: [0, 0.0374, 0.0981, 0.1449, 0.1916, 0.2523, 0.285, 0.3178, 0.3645, 0.3925, 0.4159, 0.4533, 0.4813, 0.5093, 0.5561, 0.5841, 0.6121, 0.6589, 0.6916, 0.7243, 0.7757, 0.8084, 0.8411, 0.9019, 0.9346, 0.9673, 1],
   s5b: [0, 0.0915, 0.1479, 0.2042, 0.2958, 0.3451, 0.4014, 0.5, 0.5634, 0.6268, 0.7465, 0.8169, 0.8873, 1],
+  // Widen k(287) to k(299), twelve frames. The long steps arrive on files 296 and 299.
+  s5out: [0, 0.06, 0.12, 0.18, 0.24, 0.30, 0.36, 0.42, 0.54, 0.62, 0.72, 0.94, 1],
   // First step has to clear the shot's own cut (about 12). 0.07 landed at 10.5 and the
   // detector started a frame late. The second step stays loud so the window does not split.
   s6: [0, 0.12, 0.24, 0.45, 0.61, 0.73, 0.83, 0.91, 0.95, 0.97, 0.982, 0.988, 0.992, 1],
@@ -919,7 +921,13 @@ export class Director {
     // The fight camera looks down his chest, so the same rear reads narrow. Widen the body, not the height.
     const rearFit = smooth(ramp(t, 13.78, 13.95)) * (1 - smooth(ramp(t, 14.12, 14.28)));
     const rearS = 1 - 0.14 * rearFit;
-    this.bear1.scale.set(rearS * (1 + 0.32 * rearFit), rearS, rearS);
+    // S5 only. File 340 wants the white bear in x 75..230, y 180..365: a little
+    // smaller, a step west and toward the camera. Back to full size before S6.
+    const s5Bear = smooth(ramp(t, 8.7, 8.95)) * (1 - smooth(ramp(t, 11.4, 11.52)));
+    const s5S = 1 - 0.15 * s5Bear;
+    this.bear1.position.x += -1.31 * s5Bear;
+    this.bear1.position.z += 1.52 * s5Bear;
+    this.bear1.scale.set(rearS * (1 + 0.32 * rearFit) * s5S, rearS * s5S, rearS * s5S);
 
     const b2On = t >= 16.3 && !covered && !endCard;
     const b2 = bear2Path.at(t);
