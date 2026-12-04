@@ -179,6 +179,31 @@ function discTexture() {
   });
 }
 
+/** Town frost card. `cover` is how far down the frame (0 top, 1 bottom) the white holds. */
+function paintTownVeil(data, w, h, cover) {
+  for (let y = 0; y < h; y++) {
+    const v = y / (h - 1);
+    for (let x = 0; x < w; x++) {
+      const u = x / (w - 1);
+      let a = 0;
+      if (v < cover) {
+        const edge = (cover - v) / 0.07;
+        a = edge >= 1 ? 1 : edge;
+        // A clearer well where the furnace sits, so the band is not a flat card.
+        if (v > 0.16 && v < 0.58) {
+          const hole = Math.hypot((u - 0.5) * 1.5, (v - 0.36) * 1.1);
+          a *= hole < 0.12 ? 0.25 : hole < 0.28 ? 0.25 + (hole - 0.12) / 0.16 * 0.75 : 1;
+        }
+      }
+      const i = (y * w + x) * 4;
+      data[i] = 232;
+      data[i + 1] = 239;
+      data[i + 2] = 247;
+      data[i + 3] = Math.round(Math.min(1, a) * 255);
+    }
+  }
+}
+
 function basic(map, color, opacity = 1) {
   return new THREE.MeshBasicMaterial({
     map: map || null,
@@ -270,6 +295,15 @@ export class EffectField {
     this.aura = pool(scene, basic(discTexture(), 0xf4f6fb), 1, 2)[0];
     this.aura.material = basic(discTexture(), 0xf7f8fc, 0.42);
     this.hazeCard = pool(scene, basic(fogTexture(), 0xffffff), 1, 4)[0];
+    this.veilTex = canvasTex(64, 128, (data, w, h) => paintTownVeil(data, w, h, 0.3));
+    this.veil = tag(new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      basic(this.veilTex, 0xffffff, 0),
+    ));
+    this.veil.visible = false;
+    this.veil.renderOrder = 3;
+    this._veilCover = 0.3;
+    scene.add(this.veil);
 
     this.spikes = tag(new THREE.InstancedMesh(
       spikeGeometry(),
@@ -361,6 +395,7 @@ export class EffectField {
     if (this.frosts.length) this.frosts[0].material.opacity = 1;
     if (this.smokes.length) this.smokes[0].material.opacity = 1;
     if (this.hazeCard) this.hazeCard.visible = false;
+    if (this.veil) this.veil.visible = false;
     this.shards.count = 0;
     this.beamOrange.visible = this.beamWhite.visible = false;
     this.aura.visible = false;
@@ -402,6 +437,34 @@ export class EffectField {
       const j = curtain ? curtainNudge(time) : (k - 0.5) * 0.28;
       const [px, py, pz] = this._front(x + j, y, z, 0.35);
       putBillboard(pool, curtain ? this._nc++ : this._nf++, px, py, pz, w, h);
+    }
+  }
+
+  /**
+   * Screen-filling frost. `cover` is the fraction of the frame, from the top,
+   * that stays white. Repaints only when that fraction changes.
+   */
+  townVeil(camera, cover, opacity) {
+    const m = this.veil;
+    if (!m || !camera || opacity < 0.02 || cover < 0.02) return;
+    const d = 6;
+    const fov = camera.fov * Math.PI / 180;
+    const h = 2 * Math.tan(fov / 2) * d;
+    const w = h * camera.aspect;
+    camera.getWorldDirection(_dir);
+    m.position.copy(camera.position).addScaledVector(_dir, d);
+    m.quaternion.copy(camera.quaternion);
+    m.scale.set(w, h, 1);
+    m.visible = true;
+    m.material.opacity = opacity;
+    if (Math.abs(cover - this._veilCover) > 0.012) {
+      this._veilCover = cover;
+      const img = this.veilTex.image;
+      const g = img.getContext('2d');
+      const data = g.getImageData(0, 0, img.width, img.height);
+      paintTownVeil(data.data, img.width, img.height, cover);
+      g.putImageData(data, 0, 0);
+      this.veilTex.needsUpdate = true;
     }
   }
 
@@ -498,27 +561,33 @@ export class EffectField {
    * Furnace burst. `u` is 0..1 across the whole hot window.
    * The filled disc is what the hot mask measures; the rings are the RGB fringe.
    */
-  shockwave(x, z, u) {
-    if (u <= 0 || u >= 1) return;
-    const fade = Math.sin(Math.min(1, u) * Math.PI);
+  shockwave(x, z, u, gold = 0, fadeOut = 1) {
+    if (u <= 0 || fadeOut <= 0.02) return;
+    const uu = Math.min(1, u);
+    const g = Math.min(1, Math.max(0, gold));
+    const fade = Math.sin(Math.min(1, uu) * Math.PI) * fadeOut;
     if (this._nd < this.discs.length) {
       const d = this.discs[this._nd++];
       d.visible = true;
-      d.position.set(x, 1.3, z);
+      d.position.set(x, 1.3 + 0.4 * g, z);
       d.up.set(0, 1, 0);
       d.lookAt(_camPos);
-      const s = 4.0 + u * 10;
-      d.scale.set(s, s * 0.62, 1);
-      d.material.opacity = 1;
-      d.material.color.setHex(0xffffff);
+      // Files 351–360 stay the wide white disc. Later frames ease to a small gold core.
+      const s = (4.0 + uu * 10) * (1 - g) + (3.2 + fade * 2.6) * g;
+      d.scale.set(s, s * (0.62 + 0.2 * g), 1);
+      d.material.opacity = fadeOut * (1 - 0.12 * g);
+      d.material.color.setHex(g < 0.5 ? 0xffffff : 0xffe6c4);
     }
     const scales = [1.05, 1.0, 0.94];
     const offsets = [-0.7, 0.7, 0];
+    const ringColors = g < 0.5 ? [0xff3040, 0x3ee0ff, 0xfff6d8] : [0xffe2a8, 0xfff4d2, 0xffc56a];
     this.rings.forEach((ring, i) => {
       ring.visible = true;
-      ring.position.set(x + offsets[i], 0.35, z);
-      ring.scale.setScalar((7.2 + u * 4.2) * scales[i]);
-      ring.material.opacity = (i === 2 ? 0.22 : 0.32) * fade;
+      ring.position.set(x + offsets[i] * (1 - g), 0.35, z);
+      const span = (7.2 + uu * 4.2) * (1 - g) + (3.1 + uu * 1.6) * g;
+      ring.scale.setScalar(span * scales[i]);
+      ring.material.color.setHex(ringColors[i]);
+      ring.material.opacity = (i === 2 ? 0.22 : 0.32) * fade * (1 - 0.45 * g);
     });
   }
 

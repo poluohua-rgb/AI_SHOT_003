@@ -256,18 +256,24 @@ export class Director {
       mat.customProgramCacheKey = () => 'hearth-pool';
       mat.onBeforeCompile = (shader) => {
         shader.uniforms.uHearth = { value: 0 };
+        shader.uniforms.uHearthCenter = { value: new THREE.Vector2(-1.8, -5.0) };
+        shader.uniforms.uHearthScale = { value: new THREE.Vector2(0.42, 0.50) };
+        shader.uniforms.uHearthColor = { value: new THREE.Vector3(0.34, 0.11, 0.04) };
         mat.userData.hearthUniform = shader.uniforms.uHearth;
+        mat.userData.hearthCenter = shader.uniforms.uHearthCenter;
+        mat.userData.hearthScale = shader.uniforms.uHearthScale;
+        mat.userData.hearthColor = shader.uniforms.uHearthColor;
         shader.vertexShader = shader.vertexShader
           .replace('#include <common>', '#include <common>\nvarying vec3 vHearthWorld;')
           .replace('#include <project_vertex>', '#include <project_vertex>\nvHearthWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
         shader.fragmentShader = shader.fragmentShader
-          .replace('#include <common>', '#include <common>\nvarying vec3 vHearthWorld;\nuniform float uHearth;')
+          .replace('#include <common>', '#include <common>\nvarying vec3 vHearthWorld;\nuniform float uHearth;\nuniform vec2 uHearthCenter;\nuniform vec2 uHearthScale;\nuniform vec3 uHearthColor;')
           .replace('#include <opaque_fragment>', `
             if (uHearth > 0.001) {
-              vec2 q = vHearthWorld.xz - vec2(-1.8, -5.0);
-              float r = length(q * vec2(0.42, 0.50));
+              vec2 q = vHearthWorld.xz - uHearthCenter;
+              float r = length(q * uHearthScale);
               float k = uHearth * (1.0 - smoothstep(0.15, 1.15, r));
-              outgoingLight += vec3(0.40, 0.15, 0.05) * k;
+              outgoingLight += uHearthColor * k;
             }
             #include <opaque_fragment>`);
       };
@@ -613,9 +619,33 @@ export class Director {
     const orangeK = t >= 16.133 && t < 18.1 ? 0.68 : t >= 20.867 && t < 24.233 ? 0.72 : 1;
     tintOf(this.patchBlue, blueK);
     const hearthU = this.patchBlue.material.userData.hearthUniform;
-    if (hearthU) {
+    const hearthCenter = this.patchBlue.material.userData.hearthCenter;
+    const hearthScale = this.patchBlue.material.userData.hearthScale;
+    const hearthColor = this.patchBlue.material.userData.hearthColor;
+    if (hearthU && hearthCenter && hearthScale && hearthColor) {
+      // Dimmer than the old pool: the mask was about (207, 148, 117) against (192, 126, 103).
       const fightPool = t >= 12.367 && t < 14.633;
-      hearthU.value = fightPool ? 0.9 : 0;
+      const towerPool = t >= 18.1 && t < 20.833;
+      const bossPool = t >= 24.233 && t < 30.733;
+      if (fightPool) {
+        hearthU.value = 0.8;
+        hearthCenter.value.set(-2.2, -4.95);
+        hearthScale.value.set(0.38, 0.36);
+        hearthColor.value.set(0.46, 0.03, 0.01);
+      } else if (towerPool) {
+        hearthU.value = 0.55;
+        hearthCenter.value.set(-0.15, -4.45);
+        hearthScale.value.set(0.22, 0.28);
+        hearthColor.value.set(0.42, 0.02, 0.01);
+      } else if (bossPool) {
+        // Adding light cannot pull the blue ground down, so this pool subtracts a little blue.
+        hearthU.value = 0.75;
+        hearthCenter.value.set(0.25, -4.0);
+        hearthScale.value.set(0.26, 0.26);
+        hearthColor.value.set(0.18, -0.025, -0.05);
+      } else {
+        hearthU.value = 0;
+      }
     }
     tintOf(this.patchRed, redK);
     tintOf(this.patchOrange, orangeK);
@@ -647,9 +677,18 @@ export class Director {
       } else glow.add(F[0], 1.2, F[1], 7, 0xff3a22, 0.55);
       // The arrival reads as a split ring, then a low bank of frost on the snow.
       // Hot burst covers frames 347–362. The ring fringe rides the same window.
-      if (t >= 11.5667 && t < 12.1333) this.fx.shockwave(F[0], F[1], (t - 11.5667) / 0.5666);
+      // Wide white disc through file 362, then a smaller gold core, faded across 364–366
+      // instead of popping off at 365. Gap 362 stays bright enough for the hot-mask end.
+      if (t >= 11.5667 && t < 12.2) {
+        const gap = Math.round(t * 30);
+        const u = (t - 11.5667) / 0.5666;
+        // File 362 still needs the white disc: it is what keeps the frost mask through gap 361.
+        const gold = gap <= 361 ? 0 : 1;
+        const fadeOut = gap <= 362 ? 1 : Math.max(0, 1 - (gap - 362) / 4);
+        this.fx.shockwave(F[0], F[1], u, gold, fadeOut);
+      }
       // Vertical plumes on the near arc, frames 353–361. They grow to frame 356, then fall.
-      if (t >= 11.7667 && t < 12.0667) {
+      if (t >= 11.7667 && t < 12.05) {
         const u = (t - 11.7667) / 0.3;
         const k = u < 0.33 ? 0.72 + 0.28 * (u / 0.33) : Math.max(0.48, 1 - (u - 0.33) * 0.82);
         const spots = [[8.4, 45], [7.4, 70], [8.6, 95], [7.2, 120], [8.2, 145], [5.6, 78], [5.4, 108], [6.6, 58]];
@@ -1098,6 +1137,17 @@ export class Director {
         [32.13, 0],
       ]);
       if (k > 0.02) this.fx.haze(-1.5, 4.2, -1.2, 60, 52, k);
+      const gap = Math.round(t * 30);
+      // The band deepens while the reference frost floods the frame, then settles
+      // on the top for the hold. A flat card there damped the zoom's motion.
+      const wave = {
+        931: 0.30, 932: 0.36, 933: 0.42, 934: 0.48, 935: 0.40, 936: 0.34,
+        937: 0.40, 938: 0.34,
+      };
+      let cover = 0;
+      if (gap >= 931 && gap <= 960) cover = wave[gap] || 0.30;
+      else if (gap > 960 && gap < 966) cover = 0.30 * (966 - gap) / 6;
+      if (cover > 0) this.fx.townVeil(this.camera, cover, 1);
     }
     // quick dust when the camp becomes the town
     const dust = pulse(t, 30.78, 31.05, 0.08, 0.05);
