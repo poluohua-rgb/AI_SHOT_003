@@ -84,11 +84,11 @@ export class Hud {
               <feGaussianBlur stdDeviation="10"/>
             </filter>
             <filter id="tracksoft" x="-20%" y="-60%" width="140%" height="220%">
-              <feGaussianBlur stdDeviation="7"/>
+              <feGaussianBlur stdDeviation="4"/>
             </filter>
           </defs>
           <path id="snowbank" fill="url(#snowfill)" filter="url(#softrim)"/>
-          <path id="track" fill="none" stroke="#7f98b4" stroke-width="26" stroke-linecap="round" opacity="0.45" filter="url(#tracksoft)"/>
+          <path id="track" fill="none" stroke="#4a6284" stroke-width="18" stroke-linecap="round" opacity="0.70" filter="url(#tracksoft)"/>
           <g id="specks" fill="#f7fbff"></g>
         </svg>
         <div id="logo"></div>
@@ -243,13 +243,14 @@ export class Hud {
   }
 
   /** Snow field under the end-card mud, in stage pixels. Full-bleed, soft top. */
-  setCliff(points) {
+  setCliff(points, lip = false) {
     const bank = this.root.querySelector('#snowbank');
     const track = this.root.querySelector('#track');
     const specks = this.root.querySelector('#specks');
+    const lipD = lip ? 'M0 722 Q 42 696 88 676' : '';
     if (!points.length) {
       bank.setAttribute('d', '');
-      track.setAttribute('d', '');
+      track.setAttribute('d', lipD);
       specks.innerHTML = '';
       return;
     }
@@ -257,8 +258,9 @@ export class Hud {
     const b = points[points.length - 1];
     const mid = points.map((p, i) => `${i ? 'L' : ''}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ');
     bank.setAttribute('d', `M-80 ${a[1].toFixed(1)} L${mid} L800 ${b[1].toFixed(1)} L800 980 L-80 980 Z`);
-    const low = points.reduce((m, p) => Math.max(m, p[1]), 0);
-    track.setAttribute('d', low > 640 ? 'M-20 748 Q 40 700 150 648' : '');
+    // Shaded bank lip. On file 1040 the dark ridge runs from the left edge up to
+    // about x88; past that the reference is already bright snow in front of the sled.
+    track.setAttribute('d', lipD);
     specks.innerHTML = '';
   }
 

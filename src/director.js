@@ -1222,7 +1222,8 @@ export class Director {
       // snow edge is this bowl, so the overlay draws that and fills below it.
       const bowl = [[60, 561], [120, 590], [180, 630], [240, 648], [310, 656], [390, 658], [470, 650], [540, 628], [600, 590], [660, 561]];
       const rim = bowl.map(([x, y]) => [360 + (x - 360) * g, 560 + (y - 560) * g]);
-      this.hud.setCliff(t > 33.9 ? rim : []);
+      // The shaded lip is on by file 1010. The white bowl still waits until 33.9.
+      this.hud.setCliff(t > 33.9 ? rim : [], t >= 33.55);
       if (t < 34.1) {
         for (let i = 0; i < 8; i++) {
           const ph = (osc * 3 + i / 8) % 1;
