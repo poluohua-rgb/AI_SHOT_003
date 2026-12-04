@@ -51,6 +51,7 @@ export function tex(name, repeat = [1, 1]) {
   if (!e) return null;
   const s = source(name);
   const t = new THREE.Texture();
+  t.name = name;
   t.colorSpace = e.colorSpace === 'srgb' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   t.wrapS = t.wrapT = e.wrap === 'repeat' ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
   t.repeat.set(repeat[0], repeat[1]);

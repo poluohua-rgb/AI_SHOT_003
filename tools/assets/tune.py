@@ -19,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TEXTURES = {
     'snow': ['snow'], 'dirt': ['dirt_patch'], 'fence_bark': ['bark'], 'fence_band': ['band_blue'],
     'fence_band_red': ['band_red'], 'roof_blue': ['roof_blue'], 'roof_gold': ['roof_gold'], 'furnace': ['metal'],
-    'tower_wood': ['tower_log'], 'town_wall': ['wall_banner', 'stone_blocks'], 'town_roof': ['roof_town'],
+    'tower_wood': ['tower_log'], 'town_wall': ['stone_blocks'], 'town_trim': ['wall_banner'], 'town_roof': ['roof_town'],
     'bear_white': ['bear_fur'], 'bear_scales': ['bear_scales'], 'parka': ['parka_chief', 'parka_chief_sleeve'],
     'meat': ['meat'], 'sticks': ['split_wood'], 'charred': ['charred'], 'fence_orange': ['stake'],
 }

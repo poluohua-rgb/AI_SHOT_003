@@ -2,7 +2,7 @@
 """Measures the reference statistics of every material region in regions.json.
 
 Usage: python3 tools/assets/refstats.py [ref_frames_dir]   (default out/ref, 1-based PNG or JPG frames)
-Writes tools/assets/ref-stats.json. Only numbers are stored; no reference pixels are kept or reused.
+Writes tools/assets/ref-stats.json (ASSET_REGIONS=regions-gaps.json writes ref-stats-gaps.json). Only numbers are stored; no reference pixels are kept or reused.
 """
 import json
 import os
@@ -26,7 +26,8 @@ def frame(n):
     raise FileNotFoundError(f'reference frame {n} not found in {ref_dir}')
 
 
-regions = json.load(open(os.path.join(HERE, 'regions.json')))
+REGIONS = os.environ.get('ASSET_REGIONS', 'regions.json')
+regions = json.load(open(os.path.join(HERE, REGIONS)))
 out = {}
 for name, spec in regions.items():
     if name.startswith('_'):
@@ -42,4 +43,4 @@ for name, spec in regions.items():
     s = out[name]
     print(f"{name:12s} n={s['n']:6d} rgb={'#%02x%02x%02x' % tuple(int(v) for v in s['rgb'])} "
           f"L={s['lab'][0]:.1f} sdL={s['sd'][0]:.1f} spec16={s['spec16'] and [v and round(v, 2) for v in s['spec16']]}")
-json.dump(out, open(os.path.join(HERE, 'ref-stats.json'), 'w'), indent=1)
+json.dump(out, open(os.path.join(HERE, REGIONS.replace('regions', 'ref-stats')), 'w'), indent=1)

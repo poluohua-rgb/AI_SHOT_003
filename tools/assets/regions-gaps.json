@@ -1,0 +1,201 @@
+{
+ "_doc": "v5 gap-list probes (ASSET_REGIONS=regions-gaps.json). Same format as regions.json; cat 'any' takes every pixel in the window. Each probe is measured before a material is changed for it.",
+ "g_s6_ground": {
+  "cat": [
+   "patch",
+   "ground"
+  ],
+  "ref": [
+   [
+    353,
+    250,
+    720,
+    420,
+    800,
+    [
+     250,
+     720,
+     420,
+     800
+    ]
+   ]
+  ]
+ },
+ "g_s6_dirt": {
+  "cat": "patch",
+  "ref": [
+   [
+    353,
+    250,
+    720,
+    420,
+    800,
+    [
+     0,
+     0,
+     720,
+     900
+    ]
+   ]
+  ]
+ },
+ "g_roof_gold_snow": {
+  "cat": "roofGold",
+  "ref": [
+   [
+    720,
+    585,
+    395,
+    650,
+    465,
+    [
+     0,
+     0,
+     720,
+     900
+    ]
+   ]
+  ]
+ },
+ "g_cabin_wall_dark": {
+  "cat": "cabinWall",
+  "ref": [
+   [
+    720,
+    590,
+    470,
+    650,
+    500,
+    [
+     0,
+     0,
+     720,
+     900
+    ]
+   ]
+  ]
+ },
+ "g_wall_trim": {
+  "cat": "townTrim",
+  "ref": [
+   [
+    975,
+    250,
+    757,
+    420,
+    785,
+    [
+     0,
+     0,
+     720,
+     900
+    ]
+   ]
+  ]
+ },
+ "g_s13_snow": {
+  "cat": "ground",
+  "ref": [
+   [
+    975,
+    40,
+    840,
+    380,
+    900,
+    [
+     40,
+     840,
+     380,
+     900
+    ]
+   ]
+  ]
+ },
+ "g_s13_ground": {
+  "cat": "patch",
+  "ref": [
+   [
+    975,
+    300,
+    560,
+    420,
+    620,
+    [
+     0,
+     0,
+     720,
+     900
+    ]
+   ]
+  ]
+ },
+ "g_s14_snow": {
+  "cat": "ground",
+  "ref": [
+   [
+    1050,
+    0,
+    0,
+    720,
+    280,
+    [
+     0,
+     0,
+     720,
+     280
+    ]
+   ]
+  ]
+ },
+ "g_treeline_s2": {
+  "cat": [
+   "tree",
+   "ground"
+  ],
+  "ref": [
+   [
+    75,
+    0,
+    0,
+    720,
+    170
+   ]
+  ]
+ },
+ "g_s5_coals": {
+  "cat": "any",
+  "ref": [
+   [
+    340,
+    490,
+    700,
+    570,
+    745,
+    [
+     500,
+     700,
+     580,
+     760
+    ]
+   ]
+  ]
+ },
+ "g_s12_core": {
+  "cat": "any",
+  "ref": [
+   [
+    918,
+    190,
+    730,
+    280,
+    790,
+    [
+     170,
+     730,
+     310,
+     800
+    ]
+   ]
+  ]
+ }
+}

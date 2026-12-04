@@ -12,7 +12,7 @@ const arg = (name, def) => {
 const out = arg('out', '/tmp/as/run');
 const url = arg('url', 'http://127.0.0.1:5173');
 const off = process.argv.includes('--off');
-const regions = JSON.parse(fs.readFileSync(new URL('./regions.json', import.meta.url)));
+const regions = JSON.parse(fs.readFileSync(new URL(`./${process.env.ASSET_REGIONS || 'regions.json'}`, import.meta.url)));
 const frames = [...new Set(Object.entries(regions).filter(([k]) => !k.startsWith('_')).flatMap(([, r]) => r.ref.map((x) => x[0])))].sort((a, b) => a - b);
 const chrome =
   process.env.CHROME_PATH ||

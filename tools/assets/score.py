@@ -3,6 +3,7 @@
 
 Usage: python3 tools/assets/score.py <run_dir> [--ref-frames /tmp/ref/frames] [--sheet out.png]
 <run_dir> comes from tools/assets/capture.mjs (beauty/, id/, cats.json). Writes <run_dir>/score.json.
+ASSET_REGIONS=regions-gaps.json scores another region set against its own ref-stats-gaps.json.
 
 Our pixels for a material: harness category mask inside the reference rectangle grown by 'grow' px
 (default 80), eroded by 2 px; if that leaves fewer than 400 px, the whole-frame category mask is used
@@ -27,8 +28,9 @@ ap.add_argument('--ref-frames', default='/tmp/ref/frames')
 ap.add_argument('--sheet', default=None)
 args = ap.parse_args()
 
-regions = json.load(open(os.path.join(HERE, 'regions.json')))
-refstats = json.load(open(os.path.join(HERE, 'ref-stats.json')))
+REGIONS = os.environ.get('ASSET_REGIONS', 'regions.json')
+regions = json.load(open(os.path.join(HERE, REGIONS)))
+refstats = json.load(open(os.path.join(HERE, REGIONS.replace('regions', 'ref-stats'))))
 cats = {k: np.array([int(v[i:i + 2], 16) for i in (1, 3, 5)]) for k, v in json.load(open(os.path.join(args.run, 'cats.json')))}
 
 
@@ -54,14 +56,14 @@ crops = []
 for name, spec in regions.items():
     if name.startswith('_'):
         continue
-    cols = [cats[c] for c in (spec['cat'] if isinstance(spec['cat'], list) else [spec['cat']])]
+    cols = [cats[c] for c in (spec['cat'] if isinstance(spec['cat'], list) else [spec['cat']]) if c != 'any']
     grow = spec.get('grow', 80)
     parts, how, boxes = [], [], []
     for entry in spec['ref']:
         f, x0, y0, x1, y1 = entry[:5]
         beauty = load('beauty', f, jpeg=True)
         idimg = load('id', f).astype(int)
-        cm = np.zeros(idimg.shape[:2], bool)
+        cm = np.zeros(idimg.shape[:2], bool) | (spec['cat'] == 'any')
         for col in cols:
             cm |= np.abs(idimg - col).max(-1) < 14
         wx0, wy0, wx1, wy1 = entry[5] if len(entry) > 5 else spec.get('win', [x0 - grow, y0 - grow, x1 + grow, y1 + grow])

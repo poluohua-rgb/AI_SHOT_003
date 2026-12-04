@@ -10,7 +10,7 @@ import { createRenderer, createPost } from '/src/render/pipeline.js';
 export const CATS = [
   'ground', 'patch', 'post', 'band', 'cap', 'roofBlue', 'roofGold', 'townRoof', 'townWall', 'tower',
   'furnace', 'tree', 'bearWhite', 'bearArmor', 'parka', 'meat', 'sticks', 'cabinWall', 'fur', 'face',
-  'furnaceBase',
+  'furnaceBase', 'townTrim',
 ];
 const idColor = (i) => new THREE.Color().setRGB(((i * 67 + 40) % 256) / 255, ((i * 151 + 90) % 256) / 255, ((i * 211 + 170) % 256) / 255, THREE.SRGBColorSpace);
 window.__cats = CATS.map((c, i) => [c, '#' + idColor(i).getHexString(THREE.SRGBColorSpace)]);
@@ -53,6 +53,7 @@ allCabins.forEach((c) => {
 });
 const townWall = director.town.children[0];
 tag(townWall, 'townWall');
+tagIf(townWall, (o) => o.material.map && o.material.map.name === 'wall_banner', 'townTrim');
 tag(director.tower, 'tower');
 [director.furnace, director.furnaceO].forEach((f) => {
   tagIf(f.userData.barrel, (o) => o.geometry.type === 'CylinderGeometry', 'furnace');
@@ -138,6 +139,15 @@ function setId(on) {
   }
 }
 
+// Director-side swaps that are not wired yet, on the reference timing; ?preview=0 turns them off.
+const preview = params.get('preview') !== '0';
+function previewSwaps(t) {
+  if (!preview) return;
+  // orange camp roofs go under snow across files 713-716
+  const k = Math.min(1, Math.max(0, (t - 712 / 30) / (3 / 30)));
+  director.cabinsO.forEach((c) => c.userData.setSnow && c.userData.setSnow(k * k * (3 - 2 * k)));
+}
+
 let lastT = 0;
 const post = createPost(renderer, scene, director.camera);
 const beauty = () => post.render(lastT, director.camDist);
@@ -151,11 +161,13 @@ function renderRaw() {
 window.__seek = (t) => {
   lastT = t;
   director.update(t);
+  previewSwaps(t);
   beauty();
   return true;
 };
 window.__id = (on) => {
   director.update(lastT);
+  previewSwaps(lastT);
   setId(on);
   if (on) renderRaw();
   else beauty();
@@ -176,6 +188,7 @@ window.__masks = (names) => {
     if (obj && obj.isObject3D) objs.push([name, obj]);
   }
   director.update(lastT);
+  previewSwaps(lastT);
   setId(true);
   const owner = new Map();
   objs.forEach(([, obj], i) => obj.traverse((o) => o.isMesh && owner.set(o, i)));
