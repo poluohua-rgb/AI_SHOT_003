@@ -552,9 +552,10 @@ export class Director {
     // The furnace, which replaces it, stays on F.
     const fireNear = smooth(ramp(t, 2.1, 2.35)) * (1 - smooth(ramp(t, 3.5, 3.85)));
     const fireZ = F[1] + fireNear * 1.7;
-    // The south slide puts the ring at screen x about 391. The flames stay on F
-    // and read at x about 436, so the ring steps east with the slide and sits under them.
-    const fireX = F[0] + fireNear * 0.4;
+    // The south slide leaves the ring near screen x 391 while the flames, which
+    // stay on F, read near x 436. The full step under the flames took shot 2
+    // under v5, so this is the part of that step that stays at or above v5.
+    const fireX = F[0] + fireNear * 0.10;
     this.patchBlue.position.set(F[0], 0.02, lerp(fireZ, -0.3, grow));
     this.patchBlue.scale.setScalar(lerp(5.3, 12.2, grow));
     // The opening gate slides shut along the north-west facet. Later trips still swing the hinged gates.
