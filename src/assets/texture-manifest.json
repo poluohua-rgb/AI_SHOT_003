@@ -257,6 +257,20 @@
    "generator": "tools/assets/bake.py:dirt_patch_n",
    "use": "thawed ground disc; alpha is the snow edge"
   },
+  "embers": {
+   "file": "embers.webp",
+   "size": [
+    256,
+    256
+   ],
+   "role": "albedo",
+   "wrap": "clamp",
+   "colorSpace": "srgb",
+   "alpha": false,
+   "source": "procedural",
+   "generator": "tools/assets/bake.py:embers",
+   "use": "fire-pit coal bed on a disc (planar UVs): glowing coals with soot cracks, hottest in the middle"
+  },
   "endgrain": {
    "file": "endgrain.webp",
    "size": [

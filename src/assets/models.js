@@ -65,7 +65,7 @@ function texMat(name, { repeat = [1, 1], color = 0xffffff, normal = 0.6, fallbac
 }
 
 /** Snow ground material; size is the plane's edge length in world units. */
-const SNOW_LIFT = 0x2e3a50;
+const SNOW_LIFT = 0x2a3a5c;
 const FUR_LIFT = 0x807a76;
 export function snowGroundMaterial(size = 1600) {
   const map = tex('snow', [size / 24, size / 24]);
@@ -813,14 +813,17 @@ export function makeFirePit() {
     s.rotation.y = -a + Math.PI / 2;
     g.add(s);
   }
-  const core = new THREE.Mesh(new THREE.CircleGeometry(0.92, 20), basic(0xd8461e));
+  const coals = tex('embers');
+  const core = new THREE.Mesh(new THREE.CircleGeometry(0.92, 20), coals ? basic(0xffffff, { map: coals }) : basic(0xd8461e));
   core.rotation.x = -Math.PI / 2;
   core.position.y = 0.1;
   g.add(core);
-  const core2 = new THREE.Mesh(new THREE.CircleGeometry(0.45, 16), basic(0xff9a3a));
-  core2.rotation.x = -Math.PI / 2;
-  core2.position.y = 0.12;
-  g.add(core2);
+  if (!coals) {
+    const core2 = new THREE.Mesh(new THREE.CircleGeometry(0.45, 16), basic(0xff9a3a));
+    core2.rotation.x = -Math.PI / 2;
+    core2.position.y = 0.12;
+    g.add(core2);
+  }
   return g;
 }
 

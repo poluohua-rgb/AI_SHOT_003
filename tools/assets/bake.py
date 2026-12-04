@@ -384,6 +384,21 @@ def roof_gold_snow():
     emit('roof_gold_snow', ('', rgb, 'albedo'))
 
 
+@recipe('embers', 256, wrap='clamp', use='fire-pit coal bed on a disc (planar UVs): glowing coals with soot cracks, hottest in the middle')
+def embers():
+    # Reference f0340: an orange-red coal bed, brightest at the centre, broken by dark soot seams and a charred rim.
+    n = 256
+    u, v = uv(n)
+    r = np.hypot(u - 0.5, v - 0.5) * 2
+    f1, f2, cid = voronoi(n, 70, 271, jitter=0.9)
+    seam = smoothstep(0.0, 0.12, f2 - f1)
+    heat = np.clip(1.1 - r * 1.0 + (cell_values(cid, 272) - 0.5) * 0.25 + spectral(n, 273, beta=2.0, fmin=3, fmax=40) * 0.2 - 0.1, 0, 1)
+    coal = ramp(heat, [(0, H('#3a0e0a')), (0.35, H('#8a200e')), (0.7, H('#d8401a')), (1, H('#ff8a3a'))])
+    soot = col(H('#2a1814'), (n, n))
+    rgb = mix(soot, coal, seam * smoothstep(1.0, 0.82, r) * (0.35 + 0.65 * smoothstep(0.1, 0.4, heat)))
+    emit('embers', ('', rgb, 'albedo'))
+
+
 @recipe('logwall', 512, use='cabin and tower walls: horizontal logs, u along the wall')
 def logwall():
     n = 512
@@ -516,12 +531,12 @@ def pine():
     n = 256
     u, v = uv(n)
     snowv = spectral(n, 174, beta=2.0, fmin=3, fmax=40)
-    snow = ramp(snowv, [(0, H('#c3cde0')), (0.5, H('#d6dfec')), (1, H('#e6edf6'))])
+    snow = ramp(snowv, [(0, H('#b7c6e4')), (0.5, H('#d3ddef')), (1, H('#e8eef8'))])
     snow = shade(snow, 1 - 0.12 * smoothstep(0.3, 0.75, v))
     # The needles show over the lower half of each tier, dark slate under the haze, broken by clumps of snow
     # caught on the branches.
     needles = spectral(n, 171, beta=1.6, fmin=6, fmax=80, stretch=(1, 5))
-    dark = ramp(needles, [(0, H('#6e7a94')), (0.5, H('#8590a8')), (1, H('#a2acc1'))])
+    dark = ramp(needles, [(0, H('#6476a0')), (0.5, H('#7f8fb4')), (1, H('#a0aecc'))])
     rag = (spectral(n, 172, beta=1.8, fmin=4, fmax=24, stretch=(4, 1)) - 0.5) * 0.3
     drips = smoothstep(0.62, 0.8, spectral(n, 175, beta=1.4, fmin=8, fmax=40, stretch=(8, 1))) * 0.2
     edge = 0.6 + rag + drips
