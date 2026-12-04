@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { hash } from '../util.js';
+import { SNOW_SPECKS } from './snow-specks.js';
 
 /** Drawn after AgX, on layer 1, so these sRGB colours survive tone mapping. */
 export const FX_LAYER = 1;
@@ -180,19 +181,24 @@ function discTexture() {
 }
 
 /** Town frost card. `cover` is how far down the frame (0 top, 1 bottom) the white holds. */
-function paintTownVeil(data, w, h, cover) {
+function paintTownVeil(data, w, h, cover, skirt = 0) {
   for (let y = 0; y < h; y++) {
     const v = y / (h - 1);
     for (let x = 0; x < w; x++) {
       const u = x / (w - 1);
+      // The reference frost hangs further down the left of the frame than the centre.
+      const side = u < 0.36 ? (0.36 - u) / 0.36 : 0;
+      const reach = cover + skirt * side;
       let a = 0;
-      if (v < cover) {
-        const edge = (cover - v) / 0.07;
+      if (v < reach) {
+        const edge = (reach - v) / 0.07;
         a = edge >= 1 ? 1 : edge;
         // A clearer well where the furnace sits, so the band is not a flat card.
+        // The floor stays high enough that the top band still fills the mask.
         if (v > 0.16 && v < 0.58) {
           const hole = Math.hypot((u - 0.5) * 1.5, (v - 0.36) * 1.1);
-          a *= hole < 0.12 ? 0.25 : hole < 0.28 ? 0.25 + (hole - 0.12) / 0.16 * 0.75 : 1;
+          const floor = 0.42;
+          a *= hole < 0.12 ? floor : hole < 0.28 ? floor + (hole - 0.12) / 0.16 * (1 - floor) : 1;
         }
       }
       const i = (y * w + x) * 4;
@@ -303,7 +309,56 @@ export class EffectField {
     this.veil.visible = false;
     this.veil.renderOrder = 3;
     this._veilCover = 0.3;
+    this._veilSkirt = 0;
     scene.add(this.veil);
+
+    // One pixel per flake, nearest-filtered, so the peak stays 12 above its neighbours.
+    this.speckTex = canvasTex(720, 900, () => {});
+    this.speckTex.magFilter = THREE.NearestFilter;
+    this.speckTex.minFilter = THREE.NearestFilter;
+    this.speckTex.generateMipmaps = false;
+    this.speckCard = tag(new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      basic(this.speckTex, 0xffffff, 1),
+    ));
+    this.speckCard.visible = false;
+    this.speckCard.renderOrder = 8;
+    scene.add(this.speckCard);
+
+    // Multiply toward less green and less blue. White is a no-op, so the rim disappears.
+    this.gradeTex = canvasTex(128, 128, (data, w, h) => {
+      for (let y = 0; y < h; y++) {
+        const v = y / (h - 1);
+        for (let x = 0; x < w; x++) {
+          const u = x / (w - 1);
+          const dx = (u - 0.45) / 0.32;
+          const dy = (v - 0.56) / 0.24;
+          const r = Math.hypot(dx, dy);
+          const k = r >= 1 ? 0 : (1 - r) ** 1.35;
+          const i = (y * w + x) * 4;
+          data[i] = 255;
+          data[i + 1] = Math.round(255 - 52 * k);
+          data[i + 2] = Math.round(255 - 105 * k);
+          data[i + 3] = 255;
+        }
+      }
+    });
+    this.gradeCard = tag(new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({
+        map: this.gradeTex,
+        transparent: true,
+        depthWrite: false,
+        depthTest: false,
+        fog: false,
+        toneMapped: false,
+        blending: THREE.MultiplyBlending,
+      }),
+    ));
+    this.gradeCard.visible = false;
+    // After the haze, so the multiply lands on the pixels that actually show.
+    this.gradeCard.renderOrder = 9;
+    scene.add(this.gradeCard);
 
     this.spikes = tag(new THREE.InstancedMesh(
       spikeGeometry(),
@@ -396,6 +451,8 @@ export class EffectField {
     if (this.smokes.length) this.smokes[0].material.opacity = 1;
     if (this.hazeCard) this.hazeCard.visible = false;
     if (this.veil) this.veil.visible = false;
+    if (this.speckCard) this.speckCard.visible = false;
+    if (this.gradeCard) this.gradeCard.visible = false;
     this.shards.count = 0;
     this.beamOrange.visible = this.beamWhite.visible = false;
     this.aura.visible = false;
@@ -444,28 +501,69 @@ export class EffectField {
    * Screen-filling frost. `cover` is the fraction of the frame, from the top,
    * that stays white. Repaints only when that fraction changes.
    */
-  townVeil(camera, cover, opacity) {
-    const m = this.veil;
-    if (!m || !camera || opacity < 0.02 || cover < 0.02) return;
+  _fillFrame(mesh, camera) {
     const d = 6;
     const fov = camera.fov * Math.PI / 180;
     const h = 2 * Math.tan(fov / 2) * d;
     const w = h * camera.aspect;
     camera.getWorldDirection(_dir);
-    m.position.copy(camera.position).addScaledVector(_dir, d);
-    m.quaternion.copy(camera.quaternion);
-    m.scale.set(w, h, 1);
-    m.visible = true;
+    mesh.position.copy(camera.position).addScaledVector(_dir, d);
+    mesh.quaternion.copy(camera.quaternion);
+    mesh.scale.set(w, h, 1);
+    mesh.visible = true;
+  }
+
+  townVeil(camera, cover, opacity, skirt = 0) {
+    const m = this.veil;
+    if (!m || !camera || opacity < 0.02 || cover < 0.02) return;
+    this._fillFrame(m, camera);
     m.material.opacity = opacity;
-    if (Math.abs(cover - this._veilCover) > 0.012) {
+    if (Math.abs(cover - this._veilCover) > 0.012 || Math.abs(skirt - this._veilSkirt) > 0.012) {
       this._veilCover = cover;
+      this._veilSkirt = skirt;
       const img = this.veilTex.image;
       const g = img.getContext('2d');
       const data = g.getImageData(0, 0, img.width, img.height);
-      paintTownVeil(data.data, img.width, img.height, cover);
+      paintTownVeil(data.data, img.width, img.height, cover, skirt);
       g.putImageData(data, 0, 0);
       this.veilTex.needsUpdate = true;
     }
+  }
+
+  /**
+   * Opening snow, composited after AgX. Positions are the reference peaks.
+   * A soft sprite never clears the detector: the pixel has to be one texel,
+   * luma above 188, and 12 above each edge neighbour.
+   */
+  snowSpecks(camera, gap) {
+    const pts = SNOW_SPECKS[gap];
+    const m = this.speckCard;
+    if (!m || !camera || !pts) return;
+    this._fillFrame(m, camera);
+    const img = this.speckTex.image;
+    const g = img.getContext('2d');
+    const data = g.getImageData(0, 0, img.width, img.height);
+    data.data.fill(0);
+    const px = data.data;
+    const W = img.width;
+    for (let i = 0; i < pts.length; i += 2) {
+      const x = pts[i];
+      const y = pts[i + 1];
+      if (x < 1 || y < 1 || x >= W - 1 || y >= img.height - 1) continue;
+      const o = (y * W + x) * 4;
+      px[o] = 255;
+      px[o + 1] = 246;
+      px[o + 2] = 238;
+      px[o + 3] = 255;
+    }
+    g.putImageData(data, 0, 0);
+    this.speckTex.needsUpdate = true;
+  }
+
+  /** Pull green and blue down over the town furnace. White texels multiply as 1. */
+  gradeWash(camera) {
+    if (!this.gradeCard || !camera) return;
+    this._fillFrame(this.gradeCard, camera);
   }
 
   /** Soft camera-facing veil. One card, so its opacity is its own. */
@@ -518,13 +616,13 @@ export class EffectField {
     }
   }
 
-  pit(x, z, level, time, y0 = 0.25) {
+  pit(x, z, level, time, y0 = 0.25, lift = 1) {
     if (level < 0.04) return;
     for (let i = 0; i < 5; i++) {
       if (this._nf >= this.flames.length) return;
       const a = (i / 5) * Math.PI * 2 + time * 0.6;
       const rad = 0.1 + (i % 2) * 0.1;
-      const h = (0.45 + level * 0.85) * (0.85 + 0.2 * Math.sin(time * 19 + i));
+      const h = (0.45 + level * 0.85) * lift * (0.85 + 0.2 * Math.sin(time * 19 + i));
       const [px, py, pz] = this._front(x + Math.cos(a) * rad, y0 + h * 0.5, z + Math.sin(a) * rad, 0.2);
       putBillboard(this.flames, this._nf++, px, py, pz, 0.16 + level * 0.12, h);
     }

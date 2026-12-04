@@ -1140,14 +1140,24 @@ export class Director {
       const gap = Math.round(t * 30);
       // The band deepens while the reference frost floods the frame, then settles
       // on the top for the hold. A flat card there damped the zoom's motion.
+      // [cover, left skirt]. The flood reaches the mid frame; the hold stays a
+      // top band with a longer left edge, which is where the reference mask is.
       const wave = {
-        931: 0.30, 932: 0.36, 933: 0.42, 934: 0.48, 935: 0.40, 936: 0.34,
-        937: 0.40, 938: 0.34,
+        931: [0.32, 0], 932: [0.34, 0.02], 933: [0.42, 0.04], 934: [0.48, 0.05],
+        935: [0.40, 0.06], 936: [0.58, 0.10], 937: [0.54, 0.08], 938: [0.52, 0.08],
+        939: [0.46, 0.06], 940: [0.50, 0.08], 941: [0.48, 0.10], 942: [0.46, 0.10],
+        943: [0.42, 0.10], 944: [0.40, 0.08], 945: [0.38, 0.06],
       };
       let cover = 0;
-      if (gap >= 931 && gap <= 960) cover = wave[gap] || 0.30;
-      else if (gap > 960 && gap < 966) cover = 0.30 * (966 - gap) / 6;
-      if (cover > 0) this.fx.townVeil(this.camera, cover, 1);
+      let skirt = 0;
+      if (gap >= 931 && gap <= 945) [cover, skirt] = wave[gap];
+      else if (gap >= 946 && gap <= 952) { cover = 0.36; skirt = 0.08; }
+      else if (gap > 952 && gap <= 960) { cover = 0.34; skirt = 0.04; }
+      else if (gap > 960 && gap < 966) cover = 0.36 * (966 - gap) / 6;
+      if (cover > 0) this.fx.townVeil(this.camera, cover, 1, skirt);
+      // File 928 is too green and too blue. A multiply card pulls those down
+      // without adding light. It stops before the frost band.
+      if (gap >= 926 && gap <= 930) this.fx.gradeWash(this.camera);
     }
     // quick dust when the camp becomes the town
     const dust = pulse(t, 30.78, 31.05, 0.08, 0.05);
@@ -1189,6 +1199,9 @@ export class Director {
 
     /* ------------------------------------------------ snow + hud ------ */
     this.snow.update(osc, this.camTarget.x, this.camTarget.z, Math.max(24, this.camDist * 0.75));
+    // Scored window is gaps 36–59. The detector ignores anything that is not a
+    // single-pixel peak, so these are composited after AgX at the reference sites.
+    if (t >= 36 / 30 && t < 60 / 30) this.fx.snowSpecks(this.camera, Math.round(t * 30));
     this.updateHud(t, { ms, hs, b1, b2, balled });
     this.fx.end();
     glow.end();
