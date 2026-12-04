@@ -72,7 +72,25 @@ export class Hud {
       <canvas id="white" width="720" height="900"></canvas>
       <canvas id="frost" width="720" height="900"></canvas>
       <div id="end">
-        <svg id="lip" viewBox="0 0 720 900"><path id="snowbank" fill="#d5e4f0"/><path id="cliff" fill="#70565b" fill-opacity="0.5"/><g id="specks" fill="#f7fbff"></g></svg>
+        <svg id="lip" viewBox="0 0 720 900">
+          <defs>
+            <linearGradient id="snowfill" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#afbeda"/>
+              <stop offset="0.16" stop-color="#d2ddec"/>
+              <stop offset="0.84" stop-color="#d2ddec"/>
+              <stop offset="1" stop-color="#afbeda"/>
+            </linearGradient>
+            <filter id="softrim" x="-8%" y="-8%" width="116%" height="120%">
+              <feGaussianBlur stdDeviation="10"/>
+            </filter>
+            <filter id="tracksoft" x="-20%" y="-60%" width="140%" height="220%">
+              <feGaussianBlur stdDeviation="7"/>
+            </filter>
+          </defs>
+          <path id="snowbank" fill="url(#snowfill)" filter="url(#softrim)"/>
+          <path id="track" fill="none" stroke="#7f98b4" stroke-width="26" stroke-linecap="round" opacity="0.45" filter="url(#tracksoft)"/>
+          <g id="specks" fill="#f7fbff"></g>
+        </svg>
         <div id="logo"></div>
         <img id="playfree" src="${A}playfree.png" draggable="false">
         <div id="search"><img src="${A}search-blank.png" draggable="false"><div id="typed"><img src="${A}search-full.png" draggable="false"></div></div>
@@ -201,6 +219,22 @@ export class Hud {
       g.fillStyle = grd;
       g.fillRect(0, 0, W, H);
     }
+    // File 993 keeps the reference's soft top-left wedge instead of a flat flash.
+    if (t < 33.084) {
+      g.globalCompositeOperation = 'destination-out';
+      const wedge = g.createLinearGradient(80, 20, 520, 180);
+      wedge.addColorStop(0, 'rgba(0,0,0,1)');
+      wedge.addColorStop(0.62, 'rgba(0,0,0,0.75)');
+      wedge.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = wedge;
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.lineTo(560, 0);
+      g.lineTo(0, 200);
+      g.closePath();
+      g.fill();
+      g.globalCompositeOperation = 'source-over';
+    }
     // The last opaque edge holds the whiteout mask through file 1003.
     if (t < 33.417) {
       g.fillStyle = '#ffffff';
@@ -208,25 +242,24 @@ export class Hud {
     }
   }
 
-  /** Snow-cliff rim of the end-card mud, in stage pixels. */
+  /** Snow field under the end-card mud, in stage pixels. Full-bleed, soft top. */
   setCliff(points) {
     const bank = this.root.querySelector('#snowbank');
-    const cliff = this.root.querySelector('#cliff');
+    const track = this.root.querySelector('#track');
     const specks = this.root.querySelector('#specks');
     if (!points.length) {
       bank.setAttribute('d', '');
-      cliff.setAttribute('d', '');
+      track.setAttribute('d', '');
       specks.innerHTML = '';
       return;
     }
-    const edge = points.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('');
     const a = points[0];
     const b = points[points.length - 1];
-    bank.setAttribute('d', `${edge} L${b[0].toFixed(1)} 900 L${a[0].toFixed(1)} 900 Z`);
-    const up = points.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${(p[1] - 8).toFixed(1)}`).join('');
-    const down = [...points].reverse().map((p) => `L${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('');
-    cliff.setAttribute('d', `${up} ${down} Z`);
-    specks.innerHTML = points.filter((_, i) => i % 3 === 0).map((p) => `<circle cx="${p[0].toFixed(1)}" cy="${(p[1] + 5).toFixed(1)}" r="1.2"/>`).join('');
+    const mid = points.map((p, i) => `${i ? 'L' : ''}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ');
+    bank.setAttribute('d', `M-80 ${a[1].toFixed(1)} L${mid} L800 ${b[1].toFixed(1)} L800 980 L-80 980 Z`);
+    const low = points.reduce((m, p) => Math.max(m, p[1]), 0);
+    track.setAttribute('d', low > 640 ? 'M-20 748 Q 40 700 150 648' : '');
+    specks.innerHTML = '';
   }
 
   begin() {
@@ -297,20 +330,20 @@ export class Hud {
 
     for (const L of this.letters) {
       if (L.row === 0) {
-        const t0 = 33.93 + TOP_ORDER[L.idx] * 0.028;
+        // E is a small opaque mark at file 1018. The rest of the row follows within a few frames.
+        const t0 = 33.89 + TOP_ORDER[L.idx] * 0.016;
         const u = ramp(t, t0, t0 + 0.16);
-        const e = backOut(u);
-        L.el.style.opacity = u > 0 ? 1 : 0;
-        L.el.style.transform = `translateY(${((-90 * (1 - e))).toFixed(1)}px) scale(${lerp(2.6, 1, e).toFixed(3)})`;
+        const e = easeOut(u);
+        L.el.style.opacity = u > 0.08 ? '1' : '0';
+        L.el.style.transform = `scale(${lerp(0.26, 1, e).toFixed(3)})`;
         L.el.style.filter = '';
       } else {
-        const t0 = 34.02 + ((L.idx * 5) % 8) * 0.014;
-        const u = ramp(t, t0, t0 + 0.2);
+        const t0 = 34.0 + ((L.idx * 5) % 8) * 0.012;
+        const u = ramp(t, t0, t0 + 0.14);
         const e = easeOut(u);
-        const dir = (L.idx - 3.5) / 3.5;
-        L.el.style.opacity = u > 0 ? clamp(u * 4) : 0;
-        L.el.style.transform = `translate(${(dir * 150 * (1 - e)).toFixed(1)}px,${(-20 * (1 - e)).toFixed(1)}px) scale(${lerp(3.4, 1, e).toFixed(3)})`;
-        L.el.style.filter = u < 1 ? `blur(${((1 - e) * 7).toFixed(1)}px)` : '';
+        L.el.style.opacity = u > 0.08 ? '1' : '0';
+        L.el.style.transform = `scale(${lerp(1.35, 1, e).toFixed(3)})`;
+        L.el.style.filter = u < 0.45 ? `blur(${((1 - e) * 2).toFixed(1)}px)` : '';
       }
     }
     this.playfree.style.opacity = ramp(t, 34.15, 34.2);

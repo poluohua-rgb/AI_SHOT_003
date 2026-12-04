@@ -75,10 +75,15 @@ const bear2Path = new Path([
 ]);
 
 const woodKeys = [
-  [7.8333, 245], [8, 684], [8.5, 1927], [8.8667, 2300], [10.1, 2300], [11.2667, 700], [14.9667, 700], [15.9667, 2850],
-  [18.7667, 2850], [19.9667, 1200], [26.5667, 1200], [27.4, 170], [28.9667, 170], [29.6333, 2195], [30.4667, 100], [32.9667, 1314],
+  [7.8333, 245], [8, 638], [8.5, 1886], [8.6667, 2300], [10.1, 2300], [11.2667, 700], [14.9667, 700], [15.9667, 2850],
+  [18.7667, 2850], [19.9667, 1200], [26.5667, 1200], [27.4, 170], [28.9667, 170], [29.6333, 2195],
+  // Hold through file 935, then the town climb the reference shows.
+  [30.4667, 100], [31.1333, 100], [31.5667, 374], [32.9, 1297], [32.9667, 1343],
 ];
-const meatKeys = [[28.9667, 0], [29.1667, 919], [29.5, 1556], [30.4667, 80], [32.9667, 1427]];
+const meatKeys = [
+  [28.9667, 0], [29.1667, 919], [29.5, 1556],
+  [30.4667, 80], [31.1333, 80], [31.5667, 384], [32.9, 1408], [32.9667, 1459],
+];
 const tempKeys = [[11.6333, -94], [11.6667, -89], [11.8333, -75], [12, -58], [30.9, -58], [31, -44], [31.0667, -33], [31.2667, -4]];
 
 // Per-frame camera steps, each table normalized from the reference's incoming MAD
@@ -1091,7 +1096,7 @@ export class Director {
     this.endSet.visible = endCard;
     this.patchEnd.visible = endCard && t > 33.8;
     if (endCard) {
-      const g = easeOut(ramp(t, 33.84, 34.22));
+      const g = easeOut(ramp(t, 33.86, 34.26));
       const pc = kf(t, [[33.84, [1.2, -2.0]], [34.22, [0, 0]]]);
       this.patchEnd.position.set(E[0] + pc[0], 0.024, E[1] + pc[1]);
       this.patchEnd.scale.set(Math.max(0.01, 12.9 * g), Math.max(0.01, 8.9 * g), 1);
@@ -1277,7 +1282,7 @@ export class Director {
       const [x, y] = head(r, 2.2);
       if (t < 0.4) hud.put(x + 6, y - 26, RAYS, { opacity: 1 - ramp(t, 0.3, 0.4) });
       if (t > 1.2 && t < 1.4) hud.emoji(x, y + 8, 'persevere', 74, pop(1.2, 1.4));
-      if (t >= 1.4 && t < 1.8) hud.put(x, y + 8, ANGRY, pop(1.4, 1.8));
+      if (t >= 1.4 && t < 1.867) hud.put(x, y + 8, ANGRY, pop(1.4, 1.867));
       if (t > 4.4 && t < 5.1) hud.emoji(x, y - 40, 'scream', 80, pop(4.4, 5.1));
     }
 
