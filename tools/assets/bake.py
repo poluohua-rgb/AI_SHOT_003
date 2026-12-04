@@ -531,7 +531,7 @@ def pine():
     n = 256
     u, v = uv(n)
     snowv = spectral(n, 174, beta=2.0, fmin=3, fmax=40)
-    snow = ramp(snowv, [(0, H('#b7c6e4')), (0.5, H('#d3ddef')), (1, H('#e8eef8'))])
+    snow = ramp(snowv, [(0, H('#c3cde0')), (0.5, H('#d6dfec')), (1, H('#e6edf6'))])
     snow = shade(snow, 1 - 0.12 * smoothstep(0.3, 0.75, v))
     # The needles show over the lower half of each tier, dark slate under the haze, broken by clumps of snow
     # caught on the branches.

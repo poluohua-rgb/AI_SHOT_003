@@ -65,7 +65,7 @@ function texMat(name, { repeat = [1, 1], color = 0xffffff, normal = 0.6, fallbac
 }
 
 /** Snow ground material; size is the plane's edge length in world units. */
-const SNOW_LIFT = 0x2a3a5c;
+const SNOW_LIFT = 0x2e3a50;
 const FUR_LIFT = 0x807a76;
 export function snowGroundMaterial(size = 1600) {
   const map = tex('snow', [size / 24, size / 24]);
