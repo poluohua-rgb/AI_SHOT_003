@@ -534,7 +534,9 @@ export class Director {
     const domeOn = t >= 30.7333 && !endCard;
     // File 927 (t = 926/30). The previous threshold sat just past that frame, so the town popped one frame late.
     const cabinsOn = t >= 30.85 && !endCard;
-    const wallOn = t >= 31.2 && !endCard;
+    // File 933. The curtain is up under the frost. A frame-filling curtain
+    // covered snow the reference still shows, so the early size stays inside that.
+    const wallOn = t >= 31.0 && !endCard;
     const covered = t >= 31.12;
     const townOn = domeOn;
     const phase2 = t >= 11.72;
@@ -1109,7 +1111,14 @@ export class Director {
     this.town.children.forEach((ch, i) => {
       if (!ch.userData.baseScale) ch.userData.baseScale = ch.scale.clone();
       const show = i === 0 ? wallOn : i === 1 ? domeOn : cabinsOn;
-      const k = i === 0 ? smooth(ramp(t, 31.2, 31.45)) : i === 1 ? smooth(ramp(t, 30.7333, 30.96)) : smooth(ramp(t, 30.84, 30.98));
+      // The hold keeps its rise. File 933 brings the curtain up, then it eases
+      // back into that rise before the camera settles.
+      const held = i === 1 ? smooth(ramp(t, 30.7333, 30.96)) : smooth(ramp(t, 30.84, 30.98));
+      const base = i === 0 ? (t < 31.2 ? 0 : smooth(ramp(t, 31.2, 31.45))) : held;
+      const bump = i === 0
+        ? smooth(ramp(t, 31.02, 31.055)) * (1 - smooth(ramp(t, 31.075, 31.13)))
+        : 0;
+      const k = Math.max(base, 0.58 * bump);
       ch.visible = show && k > 0.02;
       const s = ch.userData.baseScale;
       const kk = Math.max(0.04, k);
