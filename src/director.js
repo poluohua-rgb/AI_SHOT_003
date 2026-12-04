@@ -566,7 +566,11 @@ export class Director {
     this.fireBlue.position.set(F[0], 0, fireZ);
     this.fireBlue.animate(osc, fireLevel);
     if (this.fireBlue.userData.flames) this.fireBlue.userData.flames.visible = false;
-    if (this.fireBlue.visible) this.fx.pit(F[0], F[1], Math.max(0.15, fireLevel), osc, 0.35);
+    // File 80: the tongues already sit at x ~435. Their tip is about y 546 and the
+    // reference tip is y 503–520, so the close-up stretches the same sprites upward.
+    // The campfire mesh is the layout worker's; these sprites stay on F.
+    const tip = t >= 73 / 30 && t < 96 / 30 ? 1.48 : 1;
+    if (this.fireBlue.visible) this.fx.pit(F[0], F[1], Math.max(0.15, fireLevel), osc, 0.35, tip);
     // Frame 66 is the first hot frame. One frame earlier the fire is still half that count.
     if (t >= 66 / 30 && t < 70 / 30) this.fx.hotFlash(F[0], 0.55, F[1], 1.0);
     this.firePit.visible = campOn && t >= 11.3 && t < 11.55;

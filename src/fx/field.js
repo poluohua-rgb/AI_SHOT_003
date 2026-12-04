@@ -210,6 +210,36 @@ function paintTownVeil(data, w, h, cover, skirt = 0) {
   }
 }
 
+/** Two soft adds. The window wants red and a little green; the hearth wants red only. */
+function paintGradeAdd(data, w, h) {
+  const spots = [
+    { u: 0.417, v: 0.436, rx: 0.06, ry: 0.05, r: 20, g: 14, b: 6 },
+    { u: 0.42, v: 0.60, rx: 0.18, ry: 0.09, r: 14, g: 0, b: 0 },
+  ];
+  for (let y = 0; y < h; y++) {
+    const v = y / (h - 1);
+    for (let x = 0; x < w; x++) {
+      const u = x / (w - 1);
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      for (const s of spots) {
+        const dx = (u - s.u) / s.rx;
+        const dy = (v - s.v) / s.ry;
+        const k = Math.exp(-2.4 * (dx * dx + dy * dy));
+        r += s.r * k;
+        g += s.g * k;
+        b += s.b * k;
+      }
+      const i = (y * w + x) * 4;
+      data[i] = Math.round(Math.min(255, r));
+      data[i + 1] = Math.round(Math.min(255, g));
+      data[i + 2] = Math.round(Math.min(255, b));
+      data[i + 3] = 255;
+    }
+  }
+}
+
 function basic(map, color, opacity = 1) {
   return new THREE.MeshBasicMaterial({
     map: map || null,
@@ -335,10 +365,14 @@ export class EffectField {
           const dy = (v - 0.56) / 0.24;
           const r = Math.hypot(dx, dy);
           const k = r >= 1 ? 0 : (1 - r) ** 1.35;
+          // The hearth sits low in the oval and still needs less blue than the window.
+          const hx = (u - 0.42) / 0.20;
+          const hy = (v - 0.60) / 0.11;
+          const hk = Math.max(0, 1 - Math.hypot(hx, hy));
           const i = (y * w + x) * 4;
           data[i] = 255;
-          data[i + 1] = Math.round(255 - 52 * k);
-          data[i + 2] = Math.round(255 - 105 * k);
+          data[i + 1] = Math.round(Math.max(0, 255 - 52 * k - 16 * hk));
+          data[i + 2] = Math.round(Math.max(0, 255 - 105 * k - 48 * hk));
           data[i + 3] = 255;
         }
       }
@@ -359,6 +393,25 @@ export class EffectField {
     // After the haze, so the multiply lands on the pixels that actually show.
     this.gradeCard.renderOrder = 9;
     scene.add(this.gradeCard);
+
+    // Added on top of the multiply: red at the hearth, and a warmer lift at the window.
+    // Black texels add nothing, so the snow outside the two spots stays put.
+    this.addTex = canvasTex(160, 200, (data, w, h) => paintGradeAdd(data, w, h));
+    this.addCard = tag(new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({
+        map: this.addTex,
+        transparent: true,
+        depthWrite: false,
+        depthTest: false,
+        fog: false,
+        toneMapped: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    ));
+    this.addCard.visible = false;
+    this.addCard.renderOrder = 10;
+    scene.add(this.addCard);
 
     this.spikes = tag(new THREE.InstancedMesh(
       spikeGeometry(),
@@ -453,6 +506,7 @@ export class EffectField {
     if (this.veil) this.veil.visible = false;
     if (this.speckCard) this.speckCard.visible = false;
     if (this.gradeCard) this.gradeCard.visible = false;
+    if (this.addCard) this.addCard.visible = false;
     this.shards.count = 0;
     this.beamOrange.visible = this.beamWhite.visible = false;
     this.aura.visible = false;
@@ -564,6 +618,7 @@ export class EffectField {
   gradeWash(camera) {
     if (!this.gradeCard || !camera) return;
     this._fillFrame(this.gradeCard, camera);
+    if (this.addCard) this._fillFrame(this.addCard, camera);
   }
 
   /** Soft camera-facing veil. One card, so its opacity is its own. */
