@@ -293,6 +293,9 @@ export class Director {
     this.furnace2 = add(makeFurnace2(), F[0], F[1]);
     this.cabins = [
       [-4.6, 2.6, 0.25], [6.6, 0.2, -0.3],
+      // The tower shot looks steeply down, so the two south cabins fall off the bottom.
+      // These two sit on the near side of the furnace, where that shot's front cabins are.
+      [4.0, -2.8, 0.5], [-2.6, -1.6, -0.4],
     ].map(([x, z, ry]) => {
       const c = add(makeCabin({ style: 'blue' }), x, z);
       c.rotation.y = ry;
@@ -570,8 +573,12 @@ export class Director {
     this.furnace2.scale.set(f2s, f2s * lerp(0.4, 1, smooth(ramp(t, 30.62, 30.82))), f2s);
     const cabinIn = kf(t, [[11.6, 0], [11.78, 1.4], [12.35, 1]], linear);
     this.cabins.forEach((c, i) => {
-      c.visible = campOn && t > 11.6 + i * 0.02;
-      c.scale.setScalar(Math.max(0.01, cabinIn));
+      // The furnace reveal and the boss shot frame this pair in the yard.
+      // They are on only for the tower shot, which is where the reference shows them.
+      c.visible = campOn && t > 11.6 + i * 0.02 && (i < 2 || (t >= 18.0 && t < 20.9));
+      // The two nearest the furnace are the tower shot's front cabins. Full size
+      // pushed that shot's rhythm under v5; this size stays in frame and keeps it.
+      c.scale.setScalar(Math.max(0.01, cabinIn) * (i >= 2 ? 0.65 : 1));
       if (c.userData.winMat) c.userData.winMat.color.setHex(0xffd98a);
     });
     this.glowBlue.visible = campOn;
