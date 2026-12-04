@@ -314,15 +314,74 @@ def shingles(n, seed, rows, per_row, size, lit, mid, dark, edge):
     return rgb, mask, mask * (1 - rim * 0.6) + grain * 0.1 * mask
 
 
-@recipe('roof_gold', 1024, use='orange camp roofs (warm state): wooden shingles on a snowy deck, riveted trim; u across, v eave to ridge')
+def patch_boards(n, seed, count, length, width, spread, lit, mid, dark, edge, tilt=0.0):
+    """Long nailed boards scattered at angles over a deck (u across, v eave to ridge). Returns colour, mask and height."""
+    rg = rng(seed)
+    u, v = uv(n)
+    mask = np.zeros((n, n), np.float32)
+    rgb = np.zeros((n, n, 3), np.float32)
+    hgt = np.zeros((n, n), np.float32)
+    warp = spectral(n, seed + 1, beta=2.2, fmin=3, fmax=60)
+    cols = int(np.ceil(np.sqrt(count * 0.7)))
+    rows = int(np.ceil(count / cols))
+    for k in range(count):
+        r, c = divmod(k, cols)
+        cu = (c + 0.5 + (rg.random() - 0.5) * 0.7) / cols
+        cv = (r + 0.5 + (rg.random() - 0.5) * 0.6) / rows
+        ang = (1 if k % 2 else -1) * tilt + (rg.random() - 0.5) * 2 * spread
+        L = length * (0.75 + rg.random() * 0.5)
+        W = width * (0.8 + rg.random() * 0.4)
+        dx = (u - cu + 0.5) % 1 - 0.5
+        dy = v - cv
+        x = dx * np.cos(ang) + dy * np.sin(ang)
+        y = -dx * np.sin(ang) + dy * np.cos(ang)
+        rr = W * 0.25
+        qx, qy = np.abs(x) - L / 2 + rr, np.abs(y) - W / 2 + rr
+        sd = np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - rr
+        inside = smoothstep(0.003, -0.003, sd)
+        grain = 0.5 + 0.5 * np.sin((y / W) * np.pi * (5 + rg.random() * 4) + warp * 4 + x * 9)
+        t = np.clip(0.25 + grain * 0.45 + (rg.random() - 0.5) * 0.4 + x / L * 0.2, 0, 1)
+        board = ramp(t, [(0, H(dark)), (0.5, H(mid)), (1, H(lit))])
+        rim = smoothstep(-0.008, 0.0, sd)
+        board = mix(board, col(H(edge), (n, n)), rim * 0.85)
+        nails = np.zeros((n, n), np.float32)
+        for e in (-1, 1):
+            nails = np.maximum(nails, smoothstep(0.009, 0.005, np.hypot(x - e * (L / 2 - W * 0.45), y)))
+        board = mix(board, col(H('#3c3440'), (n, n)), nails)
+        rgb = mix(rgb, board, inside)
+        hgt = np.where(inside > 0.5, 0.6 + grain * 0.15 - rim * 0.4 + k * 0.01, hgt)
+        mask = np.maximum(mask, inside)
+    return rgb, mask, hgt
+
+
+@recipe('roof_gold', 1024, use='orange camp roofs (warm state): nailed board patches on a pale deck, riveted trim; u across, v eave to ridge')
 def roof_gold():
+    # Reference f0670: a pale yellow-cream deck under long tan boards nailed on at angles, slate trim with rivets.
     n = 1024
-    snow_n = spectral(n, 94, beta=2.6, fmin=2, fmax=30)
-    deck = ramp(snow_n, [(0, H('#d9cdb8')), (0.5, H('#e8dfcb')), (1, H('#f3ede0'))])
-    sh, mask, hgt = shingles(n, 91, rows=3, per_row=6, size=(0.05, 0.15), lit='#e3a46e', mid='#c9834f', dark='#a8653c', edge='#7a4428')
-    rgb = mix(deck, sh, mask)
+    deck_n = spectral(n, 94, beta=2.6, fmin=2, fmax=30)
+    deck = ramp(deck_n, [(0, H('#cfc596')), (0.5, H('#e0d9a8')), (1, H('#ece6bf'))])
+    bd, mask, hgt = patch_boards(n, 91, count=12, length=0.55, width=0.17, spread=0.15, tilt=0.55,
+                                 lit='#d39a62', mid='#b07a4c', dark='#835535', edge='#5e3a26')
+    rgb = mix(deck, bd, mask)
     rgb, hgt = roof_trim(rgb, hgt, 95)
     emit('roof_gold', ('', rgb, 'albedo'), ('_n', normal_from_height(gauss_blur(hgt, 1.0) * 4, 1.0), 'normal'))
+
+
+@recipe('roof_gold_snow', 1024, use='orange camp roofs after the blackout: roof_gold boards buried under drifts; same UVs as roof_gold')
+def roof_gold_snow():
+    # Reference f0716-f0727: the camp's roofs go white under soft drifts; board edges and the slate trim still show.
+    n = 1024
+    deck_n = spectral(n, 94, beta=2.6, fmin=2, fmax=30)
+    deck = ramp(deck_n, [(0, H('#cfc596')), (0.5, H('#e0d9a8')), (1, H('#ece6bf'))])
+    bd, mask, hgt = patch_boards(n, 91, count=12, length=0.55, width=0.17, spread=0.15, tilt=0.55,
+                                 lit='#d39a62', mid='#b07a4c', dark='#835535', edge='#5e3a26')
+    rgb = mix(deck, bd, mask)
+    m, depth, sh = snow_drifts(n, 96, 0.98)
+    snowc = ramp(np.clip(depth * 6, 0, 1), [(0, H('#b9c8e3')), (0.3, H('#dde6f2')), (1, H('#eef3fa'))])
+    rgb = mix(rgb, col(H('#7996c5'), (n, n)), sh * 0.6)
+    rgb = mix(rgb, snowc, m)
+    rgb, hgt = roof_trim(rgb, hgt * (1 - m) + m * (1 + np.clip(depth, 0, 0.3) * 3), 95)
+    emit('roof_gold_snow', ('', rgb, 'albedo'))
 
 
 @recipe('logwall', 512, use='cabin and tower walls: horizontal logs, u along the wall')
@@ -438,9 +497,12 @@ def wall_banner():
     u, v = uv(n)
     panels = 3
     x = (u * panels) % 1
-    frame = smoothstep(0.06, 0.04, np.minimum(x, 1 - x)) + smoothstep(0.1, 0.08, np.minimum(v, 1 - v))
-    cloth = spectral(n, 161, beta=1.8, fmin=4, fmax=80, stretch=(1, 6))
+    # Reference f0967/f0975: one long cobalt band under the parapet, a dark lip at its foot; panel seams barely show.
+    frame = smoothstep(0.03, 0.015, np.minimum(x, 1 - x)) * 0.35 + smoothstep(0.1, 0.08, np.minimum(v, 1 - v))
+    cloth = spectral(n, 161, beta=1.8, fmin=4, fmax=80, stretch=(6, 1))
     rgb = ramp(cloth, [(0, H('#6a86c0')), (0.5, H('#7f97c8')), (1, H('#93a6cf'))])
+    # image row 0 is the top of the wall: lit under the parapet, falling to a dark foot
+    rgb = shade(rgb, np.interp(v, [0, 0.55, 0.85, 1], [1.18, 1.0, 0.72, 0.55]).astype(np.float32))
     rgb = mix(rgb, col(H('#6a6a86'), (n, n)), np.clip(frame, 0, 1))
     emit('wall_banner', ('', rgb, 'albedo'), ('_n', normal_from_height((1 - np.clip(frame, 0, 1)) * 2 + cloth * 0.3, 1.0), 'normal'))
 

@@ -1073,6 +1073,26 @@ export function makeCabin({ style = 'blue', w = 2.9, d = 2.2, h = 1.3, roof } = 
     roofMat.normalMap = tex(`${roofName}_n`);
     roofMat.normalScale.set(0.6, 0.6);
   }
+  // Gold roofs blend to roof_gold_snow (same UVs) through userData.setSnow(k), k in 0..1.
+  let setSnow = () => {};
+  const snowMap = style === 'blue' ? null : tex('roof_gold_snow');
+  if (roofMap && snowMap) {
+    const uSnow = { value: 0 };
+    roofMat.customProgramCacheKey = () => 'roof-gold-snow';
+    roofMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uSnow = uSnow;
+      shader.uniforms.uSnowMap = { value: snowMap };
+      shader.uniforms.uSnowLift = { value: new THREE.Color(SNOW_LIFT).multiplyScalar(2) };
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform float uSnow;\nuniform sampler2D uSnowMap;\nuniform vec3 uSnowLift;')
+        .replace('#include <map_fragment>', 'diffuseColor *= mix(texture2D(map, vMapUv), texture2D(uSnowMap, vMapUv), uSnow);')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uSnow * uSnowLift * texture2D(uSnowMap, vMapUv).rgb;');
+    };
+    setSnow = (k) => {
+      uSnow.value = k;
+      roofMat.normalScale.setScalar(0.6 * (1 - k) + 0.25 * k);
+    };
+  }
   const trim = texMat('metal', { color: 0x7c8fc0, repeat: [3, 0.2], fallback: 0x3f4c6c });
   const RW = w + 0.8;
   const snowMat = style === 'blue' ? texMat('snow', { repeat: [0.3, 0.3], fallback: 0xeef2fa }) : null;
@@ -1150,7 +1170,7 @@ export function makeCabin({ style = 'blue', w = 2.9, d = 2.2, h = 1.3, roof } = 
     g.add(M(new THREE.BoxGeometry(0.52, 0.08, 0.52), snowMat, cx, h + rise + 0.74, -d * 0.2));
   }
   g.add(M(new THREE.BoxGeometry(0.7, 1.05, 0.08), lam(0x3a2622), 0, 0.53, d / 2 + 0.03));
-  g.userData = { roofMat, winMat, ridge: h + rise + 0.23 };
+  g.userData = { roofMat, winMat, ridge: h + rise + 0.23, setSnow };
   return g;
 }
 
@@ -1321,6 +1341,11 @@ export function makeTownWall(R) {
   // Reference: octagonal curtain wall, blue banner panels below a dark stone parapet with merlons,
   // square crenellated towers on the corners and a twin-turret gatehouse on the north side.
   const stone = texMat('wall_banner', { fallback: 0x7f97c4 });
+  // Lambert under the warm sun tops out below the reference cobalt (f0975 #4f81bd); a blue self-lift closes it.
+  if (stone.map) {
+    stone.emissive.setHex(0x1438c8);
+    stone.emissiveMap = stone.map;
+  }
   const stoneDk = texMat('stone_blocks', { fallback: 0x62799f });
   const trim = texMat('stone_blocks', { color: 0xdfe6f4, repeat: [2, 0.3], fallback: 0xa9c3ea });
   const sides = 8;

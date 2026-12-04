@@ -759,7 +759,7 @@
    "alpha": false,
    "source": "procedural",
    "generator": "tools/assets/bake.py:roof_gold",
-   "use": "orange camp roofs (warm state): wooden shingles on a snowy deck, riveted trim; u across, v eave to ridge"
+   "use": "orange camp roofs (warm state): nailed board patches on a pale deck, riveted trim; u across, v eave to ridge"
   },
   "roof_gold_n": {
    "file": "roof_gold_n.webp",
@@ -773,7 +773,21 @@
    "alpha": false,
    "source": "procedural",
    "generator": "tools/assets/bake.py:roof_gold_n",
-   "use": "orange camp roofs (warm state): wooden shingles on a snowy deck, riveted trim; u across, v eave to ridge"
+   "use": "orange camp roofs (warm state): nailed board patches on a pale deck, riveted trim; u across, v eave to ridge"
+  },
+  "roof_gold_snow": {
+   "file": "roof_gold_snow.webp",
+   "size": [
+    1024,
+    1024
+   ],
+   "role": "albedo",
+   "wrap": "repeat",
+   "colorSpace": "srgb",
+   "alpha": false,
+   "source": "procedural",
+   "generator": "tools/assets/bake.py:roof_gold_snow",
+   "use": "orange camp roofs after the blackout: roof_gold boards buried under drifts; same UVs as roof_gold"
   },
   "roof_town": {
    "file": "roof_town.webp",
