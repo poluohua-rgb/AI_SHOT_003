@@ -331,10 +331,10 @@ export class Hud {
     for (const L of this.letters) {
       if (L.row === 0) {
         // E is a small opaque mark at file 1018. The rest of the row follows within a few frames.
-        const t0 = 33.89 + TOP_ORDER[L.idx] * 0.016;
+        const t0 = 33.878 + TOP_ORDER[L.idx] * 0.014;
         const u = ramp(t, t0, t0 + 0.16);
         const e = easeOut(u);
-        L.el.style.opacity = u > 0.08 ? '1' : '0';
+        L.el.style.opacity = u > 0.05 ? '1' : '0';
         L.el.style.transform = `scale(${lerp(0.26, 1, e).toFixed(3)})`;
         L.el.style.filter = '';
       } else {
