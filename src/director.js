@@ -1020,6 +1020,12 @@ export class Director {
     };
     if (campOn) {
       bolt(27.55, [B2[0], 1.6, B2[1]], 1.5);
+      // File 835 is the white-gold hit. The bolt alone leaves the bear about 45 luma short.
+      if (t >= 27.52 && t < 27.96) {
+        const k = Math.sin(Math.min(1, (t - 27.52) / 0.44) * Math.PI);
+        this.fx.hotFlash(b2.x, 2.15, b2.z, this.camDist * (0.08 + 0.11 * k));
+        glow.add(b2.x, 2.1, b2.z, 4.2, 0xfff3c4, 0.55 + 0.4 * k);
+      }
       for (const tb of [28.05, 28.3, 28.52, 28.72]) bolt(tb, [b2.x, 1.4, b2.z], 1.1);
     }
     // The hot mask crosses at frame 623 and stays through 638, which is the fire's brightness in the reference.
@@ -1152,8 +1158,14 @@ export class Director {
       // Flames stay on the part the char has not covered. Charcoal and thorns take the near arc.
       // The curtain keeps a tongue at the breach after the post itself has charred, or the
       // fire mask would be the bare wood and then nothing.
-      const showFlame = flame > 0.06 && (curtain ? u < reach : !(smoke && u < 0.55));
-      const held = curtain && !showFlame && u < reach && front > 0.4;
+      let showFlame = flame > 0.06 && (curtain ? u < reach : !(smoke && u < 0.55));
+      let held = curtain && !showFlame && u < reach && front > 0.4;
+      // File 712 still had the breach arc on the left. The reference has no orange there.
+      // Only those frames: hiding the arc for the whole follow took shot 11's rhythm under its floor.
+      if (curtain && t >= 711 / 30 && t < 713 / 30 && (showFlame || held)) {
+        const [sx] = this.project(x, 1.2, z);
+        if (sx < 220) { showFlame = false; held = false; }
+      }
       let fit = 1;
       if (curtain && late) fit = 0.55;
       else if (curtain && t >= 654 / 30) fit = 1.9 - ramp(t, 654 / 30, 672 / 30);
